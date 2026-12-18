@@ -110,7 +110,7 @@
     e.preventDefault();
     var text = note.value.trim(); if (!text) { note.focus(); return; }
     // نص طويل بمعلومات متعددة أو فيه عناوين (ولم يختر المستخدم قائمة): كل معلومة إلى قائمتها والعناوين تُحذف
-    if (!(chosen && cat(chosen))) { var parts = C.parse(text, state.cats); if (parts.length > 1 || (parts[0] && (parts[0].text !== text || parts[0].hint))) { addMany(text, parts); return; } }
+    if (!(chosen && cat(chosen))) { var parts = C.parse(text, state.cats); if (parts.length > 1 || (parts[0] && (parts[0].text !== text || parts[0].hint || parts[0].head))) { addMany(text, parts); return; } }
     var r = C.classify(text, state.cats, { topics: state.topics, notes: state.notes });
     var target = chosen && cat(chosen) ? chosen : r.cat;
     if (chosen) C.learn(cat(chosen), text, chosen !== r.cat ? cat(r.cat) : null);
@@ -125,10 +125,11 @@
   function addMany(text, parts) {
     var prevTopics = JSON.parse(JSON.stringify(state.topics)), made = [], counts = {}, ts = Date.now();
     parts.forEach(function (part, i) {
-      var r = C.classify(part.text, state.cats, { topics: state.topics, notes: made.concat(state.notes) });
+      var full = part.head ? part.head + '\n' + part.text : part.text;
+      var r = C.classify(full, state.cats, { topics: state.topics, notes: made.concat(state.notes) });
       state.topics = r.allTopics;
       var to = part.hint && cat(part.hint) ? part.hint : r.cat;
-      made.push({ id: uid(), cat: to, text: part.text, ts: ts + (parts.length - i), topic: r.topic || null });
+      var nn = { id: uid(), cat: to, text: part.text, ts: ts + (parts.length - i), topic: r.topic || null }; if (part.head) nn.head = part.head; made.push(nn);
       counts[to] = (counts[to] || 0) + 1;
     });
     state.notes = made.concat(state.notes);
@@ -156,9 +157,9 @@
     function paint() {
       list.textContent = '';
       state.notes.filter(function (n) { return n.cat === id; }).forEach(function (n) {
-        var card = el('article', 'note'); card.appendChild(el('p', null, n.text));
+        var card = el('article', 'note'); if (n.head) card.appendChild(el('strong', 'note-title', n.head)); card.appendChild(el('p', null, n.text));
         var tools = el('div', 'note-tools');
-        var mv = btn('icon-btn', 'نقل', 'move'); mv.addEventListener('click', function () { picker(null, function (to) { var t = cat(to); if (!t) return; C.learn(t, n.text, cat(n.cat)); n.cat = to; save(); paint(); renderCats(); }, id); });
+        var mv = btn('icon-btn', 'نقل', 'move'); mv.addEventListener('click', function () { picker(null, function (to) { var t = cat(to); if (!t) return; C.learn(t, (n.head ? n.head + ' ' : '') + n.text, cat(n.cat)); n.cat = to; save(); paint(); renderCats(); }, id); });
         var rm = btn('icon-btn', 'حذف', 'trash'); rm.addEventListener('click', function () { confirmDialog('حذف', function () { state.notes = state.notes.filter(function (x) { return x !== n; }); save(); paint(); renderCats(); }); });
         tools.appendChild(mv); tools.appendChild(rm); card.appendChild(tools); list.appendChild(card);
       });
@@ -192,7 +193,7 @@
     o.notes.forEach(function (n) {
       if (!n || typeof n.text !== 'string' || !n.text.trim() || typeof n.id !== 'string' || ids[n.id]) return;
       var to = map[n.cat] || (cat(n.cat) ? n.cat : 'fawaid');
-      state.notes.push({ id: n.id, cat: to, text: n.text, ts: Number(n.ts) || 0, topic: typeof n.topic === 'string' ? n.topic : null }); ids[n.id] = 1; added++;
+      var nn = { id: n.id, cat: to, text: n.text, ts: Number(n.ts) || 0, topic: typeof n.topic === 'string' ? n.topic : null }; if (typeof n.head === 'string' && n.head) nn.head = n.head; state.notes.push(nn); ids[n.id] = 1; added++;
     });
     state.notes.sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
     if (o.topics && typeof o.topics === 'object') Object.keys(o.topics).forEach(function (k) { var v = Number(o.topics[k]); if (v > 0 && v > (state.topics[k] || 0)) state.topics[k] = v; });

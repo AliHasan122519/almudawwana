@@ -168,13 +168,15 @@
   }
 
 
-  /* ====== تقسيم النص الطويل إلى معلومات (وتمييز العناوين عن المعلومة) ======
-     parse(text, cats) ← [{ text, hint }]
-     - كل سطر معلومة، والسطر الطويل (أكثر من 140 حرفًا) يُقسَّم إلى جمله، وتُزال علامات القوائم (1- • -).
-     - العناوين لا تُحفظ: «فوائد:» أو «من فوائد الصيام:» (تنتهي بنقطتين، 5 كلمات فأقل)، و«**قواعد**» و«### أصول» و«=== فوائد ===»،
-       وكلمة واحدة هي اسم قائمة («قواعد»)، و«أولا: الفوائد». وما بعد العنوان يأخذ hint = القائمة التي سمّاها العنوان (إن سمّى قائمة واحدة).
-     - عنوان طويل ينتهي بنقطتين يُضمّ إلى ما بعده (تمهيد لا عنوان). والقطع الأقل من 3 كلمات تُضمّ إلى جارتها.
-     - «القاعدة: كذا» ليست عنوانًا لأن بعد النقطتين معلومة. وإن لم يكن في النص أكثر من معلومة بلا عناوين أُعيد النص كما هو. */
+  /* ====== تقسيم النص الطويل إلى معلومات (والعناوين) ======
+     parse(text, cats) ← [{ text, hint, head }]
+     • العنوان سطر ينتهي بنقطتين (5 كلمات فأقل) أو مزخرف (**..** ### === [..]) أو «أولا: ...»، أو كلمة هي اسم قائمة.
+     • عنوان يسمّي قائمة فقط («قواعد:» «الفوائد») = توجيه: لا يُحفظ، وما بعده يذهب إلى تلك القائمة (hint) حتى العنوان التالي.
+     • عنوان يسمّي موضوعًا («أنواع الرؤى:») = عنوان لمربّع: يُجمع تحته ما يليه من أسطر (حتى سطر فارغ بعد المحتوى أو عنوان آخر)
+       في معلومة واحدة {head, text}، وتبقى بنودها (1- 2- …) كما كُتبت.
+     • بقية الأسطر: كل سطر معلومة (تُزال علامات القوائم)، والسطر الطويل (> 140 حرفًا) يُقسَّم إلى جمله، والقطع الأقل من 3 كلمات تُضمّ لجارتها.
+     • تمهيد طويل ينتهي بنقطتين يُضمّ إلى ما بعده. «القاعدة: كذا» ليست عنوانًا لأن بعد النقطتين معلومة.
+     • نص من سطر واحد بلا عناوين يُعاد كما هو. */
   var BULLET = /^\s*(?:[-\u2013\u2014\u2022\u25AA\u25CF*\u25E6]+|\(?[0-9\u0660-\u0669]{1,3}\s*[.)\-\u2013\u2014]|\([\u0621-\u064A]\)|[\u0621-\u064A][.)\-])\s*/;
   var DECO = /^\s*(?:[=*_~\-\u2013\u2014]{2,}|\[|\u3010|\u300A)\s*(.+?)\s*(?:[=*_~\-\u2013\u2014]{2,}|\]|\u3011|\u300B)\s*$/;
   var RULE_LINE = /^[\s=*_~\-\u2013\u2014#.\u2500-\u257F]{3,}$/;
@@ -193,40 +195,65 @@
     });
     return hit;
   }
+  /* هل السطر عنوان؟ يعيد نصّه بلا زخرفة ولا نقطتين، أو null */
+  function asHeading(line, cats) {
+    if (/^#{1,6}\s+\S/.test(line)) return line.replace(/^#{1,6}\s+/, '').trim();
+    var m = DECO.exec(line); if (m && wordCount(m[1]) <= 6) return m[1];
+    var plain = line.replace(BULLET, '').trim();
+    var first = plain.split(/\s+/)[0];
+    if (ORD.indexOf(norm(first)) >= 0) {                              // «أولا: الفوائد»
+      var rest = plain.slice(first.length).replace(/^[\s:\-\u2013.)\u061B]+/, '').trim();
+      if (rest && wordCount(rest) <= 2 && listHits(norm(rest), cats).length) return rest;
+      return null;
+    }
+    var n = norm(plain), colon = /[:\uFF1A]\s*$/.test(plain);
+    if (colon && wordCount(n) <= 5 && plain === line.trim()) return plain.replace(/[:\uFF1A]\s*$/, '').trim();   // العنوان لا يبدأ بعلامة قائمة
+    if (!colon && tokens(n).length === 1 && listHits(n, cats).length) return plain;
+    return null;
+  }
   function parse(text, cats) {
     var raw = String(text || '').replace(/\r/g, '').trim();
     if (!raw) return [];
-    var items = [], hint = null, dropped = false, lines = 0;
-    function head(h) { dropped = true; var hits = listHits(norm(h), cats); hint = hits.length === 1 ? hits[0] : null; }
-    raw.split(/\n+/).forEach(function (line0) {
-      var line = line0.trim(); if (!line) return;
+    var L = raw.split('\n').map(function (x) { return x.trim(); });
+    var items = [], hint = null, dropped = false, lines = 0, i = 0;
+    function isSkippable(x) { return !x || RULE_LINE.test(x); }
+    while (i < L.length) {
+      var line = L[i]; i++;
+      if (!line) continue;
       lines++;
-      if (RULE_LINE.test(line)) { dropped = true; return; }
-      var m = DECO.exec(line);
-      if (/^#{1,6}\s+\S/.test(line)) { head(line.replace(/^#{1,6}\s+/, '')); return; }
-      if (m && wordCount(m[1]) <= 6) { head(m[1]); return; }
-      line = line.replace(BULLET, '').trim(); if (!line) return;
+      if (RULE_LINE.test(line)) { dropped = true; continue; }
+      var h = asHeading(line, cats);
+      if (h !== null) {
+        var hits = listHits(norm(h), cats);
+        if (wordCount(h) <= 2 && hits.length === 1) { dropped = true; hint = hits[0]; continue; }   // توجيه إلى قائمة
+        var j = i; while (j < L.length && isSkippable(L[j])) j++;                                       // عنوان مربّع: يجمع ما يليه
+        var body = [];
+        while (j < L.length && L[j] && !RULE_LINE.test(L[j]) && asHeading(L[j], cats) === null) { body.push(L[j]); j++; }
+        if (body.length) { items.push({ t: body.join('\n'), head: h, hint: hint, block: true }); lines += body.length; i = j; continue; }
+        dropped = false;                                                                                  // عنوان بلا محتوى: يُعامل كسطر عادي
+      }
+      line = line.replace(BULLET, '').trim(); if (!line) continue;
       var first = line.split(/\s+/)[0];
-      if (ORD.indexOf(norm(first)) >= 0) {                       // «أولا: ...»
+      if (ORD.indexOf(norm(first)) >= 0) {
         var rest = line.slice(first.length).replace(/^[\s:\-\u2013.)\u061B]+/, '').trim();
-        if (!rest) { dropped = true; return; }
-        if (wordCount(rest) <= 2 && listHits(norm(rest), cats).length) { head(rest); return; }
+        if (!rest) { dropped = true; continue; }
         line = rest; dropped = true;
       }
-      var ln = norm(line), colon = /[:\uFF1A]\s*$/.test(line);
-      if (colon && wordCount(ln) <= 5) { head(line.replace(/[:\uFF1A]\s*$/, '')); return; }
-      if (!colon && tokens(ln).length === 1 && listHits(ln, cats).length) { head(line); return; }
+      var colon = /[:\uFF1A]\s*$/.test(line);
       var sents = line.length > 140 ? line.replace(/([.!?\u061F\u06D4])(\s+)/g, '$1\u0001').split('\u0001').map(function (x) { return x.trim(); }).filter(Boolean) : [line];
       if (sents.length < 2) sents = [line];
-      sents.forEach(function (x, i) { items.push({ t: x, hint: hint, lead: colon && i === sents.length - 1 }); });
-    });
+      sents.forEach(function (x, k) { items.push({ t: x, hint: hint, lead: colon && k === sents.length - 1 }); });
+    }
     var out = [];
-    for (var i = 0; i < items.length; i++) {
-      var it = items[i];
-      if (it.lead && i + 1 < items.length) { items[i + 1].t = it.t + ' ' + items[i + 1].t; continue; }
+    for (var a = 0; a < items.length; a++) {
+      var it = items[a];
+      if (it.block) { out.push({ text: it.t, hint: it.hint, head: it.head }); continue; }
+      var nx = items[a + 1];
+      if (it.lead && nx && !nx.block) { nx.t = it.t + ' ' + nx.t; continue; }
       if (wordCount(it.t) < 3) {
-        if (out.length) { out[out.length - 1].text += ' ' + it.t; continue; }
-        if (i + 1 < items.length) { items[i + 1].t = it.t + ' ' + items[i + 1].t; continue; }
+        var pv = out[out.length - 1];
+        if (pv && !pv.head) { pv.text += ' ' + it.t; continue; }
+        if (nx && !nx.block) { nx.t = it.t + ' ' + nx.t; continue; }
       }
       out.push({ text: it.t, hint: it.hint });
     }

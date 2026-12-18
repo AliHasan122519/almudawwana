@@ -34,9 +34,9 @@ let ok = 0, bad = 0; const check = (name, cond) => { console.log((cond ? 'OK   '
   check('زر الرجوع يغلق الصفحة', (await p.$$('.panel')).length === 0);
   // نص طويل: كل معلومة إلى قائمتها مع تراجع، والعناوين تُحذف
   const before = await p.$$eval('#cats .cnt', (a) => a.map((x) => Number(x.textContent)));
-  await p.fill('#note', 'معلومات متفرقة:\nعدد أجزاء القرآن 30 جزءا\nالقاعدة: اليقين لا يزول بالشك\nالأصل في الأشياء الإباحة\nورد لفظ الرحمة في القرآن 114 مرة'); await p.click('#plus'); await p.waitForTimeout(200);
+  await p.fill('#note', 'عدد أجزاء القرآن 30 جزءا\nالقاعدة: اليقين لا يزول بالشك\nالأصل في الأشياء الإباحة\nورد لفظ الرحمة في القرآن 114 مرة'); await p.click('#plus'); await p.waitForTimeout(200);
   const after = await p.$$eval('#cats .cnt', (a) => a.map((x) => Number(x.textContent)));
-  check('النص المتعدد قُسّم إلى 4 معلومات (العنوان محذوف)', after.reduce((x, y) => x + y, 0) - before.reduce((x, y) => x + y, 0) === 4 && (await p.textContent('#toast')).includes('4 معلومات'));
+  check('النص المتعدد قُسّم إلى 4 معلومات', after.reduce((x, y) => x + y, 0) - before.reduce((x, y) => x + y, 0) === 4 && (await p.textContent('#toast')).includes('4 معلومات'));
   await p.screenshot({ path: path.resolve(__dirname, '../shots/split.png') });
   await p.click('#toast .toast-act'); await p.waitForTimeout(200);
   check('التراجع يعيد الحال والنص', (await p.$$eval('#cats .cnt', (a) => a.map((x) => Number(x.textContent)))).join() === before.join() && (await p.inputValue('#note')).includes('الأصل في الأشياء الإباحة'));
@@ -48,6 +48,16 @@ let ok = 0, bad = 0; const check = (name, cond) => { console.log((cond ? 'OK   '
   await p.click('#cats button:nth-child(2)'); await p.waitForTimeout(250);
   await p.click('.note-tools button:last-child'); await p.waitForTimeout(150); await p.click('.dlg .go'); await p.waitForTimeout(250);
   await p.goBack(); await p.waitForTimeout(250);
+  // مربّعات بعناوين (مثال الرؤى)
+  const b0 = await p.$$eval('#cats .cnt', (a) => a.reduce((x, y) => x + Number(y.textContent), 0));
+  await p.fill('#note', 'أنواع الرؤى:\n\n1- محمود ظاهرًا محمود باطنًا\n2- محمود ظاهرًا مذموم باطنًا\n\nأصول تعبير الرؤى:\n\nالرؤيا الصادقة تعرض على العالم بها'); await p.click('#plus'); await p.waitForTimeout(200);
+  check('مربّعان بعنوانيهما', (await p.$$eval('#cats .cnt', (a) => a.reduce((x, y) => x + Number(y.textContent), 0))) === b0 + 2 && (await p.textContent('#toast')).includes('2 معلومات'));
+  await p.click('#cats button:nth-child(3)'); await p.waitForTimeout(250);
+  check('المربّع تحت أصول بعنوانه', (await p.$$eval('.panel .note-title', (a) => a.map((x) => x.textContent))).includes('أصول تعبير الرؤى'));
+  await p.screenshot({ path: path.resolve(__dirname, '../shots/blocks.png') });
+  await p.goBack(); await p.waitForTimeout(250);
+  await p.click("#toast .toast-act");
+  await p.fill('#note', '');
   // قائمة جديدة
   await p.click('#add-cat'); await p.fill('.dlg input', 'تجويد'); await p.press('.dlg input', 'Enter'); await p.waitForTimeout(250);
   check('قائمة جديدة', (await names()).includes('تجويد') && (await p.$$('.dlg')).length === 0);
