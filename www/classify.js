@@ -186,14 +186,61 @@
   function bare(w) { return w.replace(/^ال(?=.{2,})/, ''); }
   function wordCount(s) { return s.split(/\s+/).filter(Boolean).length; }
   /* القوائم التي يسمّيها النص (بعد التطبيع): أسماؤها الحالية، ومرادفات الأربع الأصلية */
+  function listNames(c) {
+    var names = tokens(norm(c.name)).map(bare).filter(function (w) { return w.length >= 3 && !STOP[w]; });
+    if (c.builtin && ALIAS[c.id]) names = names.concat(ALIAS[c.id].map(bare));
+    return names;
+  }
   function listHits(n, cats) {
     var toks = tokens(n).map(bare), hit = [];
-    (cats || []).forEach(function (c) {
-      var names = tokens(norm(c.name)).map(bare).filter(function (w) { return w.length >= 3 && !STOP[w]; });
-      if (c.builtin && ALIAS[c.id]) names = names.concat(ALIAS[c.id].map(bare));
-      if (names.some(function (x) { return toks.indexOf(x) >= 0; })) hit.push(c.id);
-    });
+    (cats || []).forEach(function (c) { if (listNames(c).some(function (x) { return toks.indexOf(x) >= 0; })) hit.push(c.id); });
     return hit;
+  }
+  /* عنوان «توجيه»: كلمة أو كلمتان كلهما اسم قائمة أو حشو («قواعد» «من الفوائد»)؛ أما «قواعد أساسية» فعنوان مربّع */
+  var FILLER = norm('من في و هذه هذا بعض').split(' ');
+  function isRouteHead(h, cats) {
+    var toks = tokens(norm(h)).map(bare);
+    if (!toks.length || toks.length > 2 || listHits(norm(h), cats).length !== 1) return false;
+    var all = []; (cats || []).forEach(function (c) { all = all.concat(listNames(c)); });
+    return toks.every(function (w) { return FILLER.indexOf(w) >= 0 || all.indexOf(w) >= 0; });
+  }
+
+  /* ====== تكميل المعنى داخل المربّع: كلمات بسيطة فقط ليُفهم البند عند الرجوع إليه، وبلا زيادة من عندنا ======
+     ١) بند فرعي تحت سطر ينتهي بنقطتين («3. يأخذ التفسير من:» ثم «1- القرآن الكريم») ← «1- يأخذ التفسير من القرآن الكريم».
+     ٢) عنوان ينتهي بحرف جر («يأخذ التفسير من:») ← يُلحق بكل بند ناقص.
+     ٣) عنوان طرق/أساليب/وسائل/مناهج («طرق استقراء المنامات») ← «1- قاعدة الاشتقاق» تصير «1- يؤخذ بقاعدة الاشتقاق».
+     لا يُمسّ إلا البند «الناقص» (5 كلمات فأقل، بلا فعل ولا أداة نفي)، وتبقى الجمل الكاملة كما كُتبت. */
+  var PREP = norm('من في على إلى عن بين مع').split(' ');
+  var METHOD = norm('طرق طريقة أساليب أسلوب وسائل وسيلة مناهج منهج أدوات أداة').split(' ').map(bare);
+  var FULLW = norm('لا لم لن قد هو هي هذا هذه كان يكون ان ما اذا').split(' ');
+  function item(line) {
+    var m = /^(\s*(?:\(?([0-9\u0660-\u0669]{1,3})\s*([.)\-\u2013\u2014])|([\u2022\u25AA\u25CF\u25E6*])|(-)(?=\s))\s*)(.*)$/.exec(line);
+    if (!m) return { pre: '', kind: '', text: line.trim() };
+    return { pre: m[1], kind: m[3] || m[4] || m[5], text: m[6].trim() };
+  }
+  function isFragment(t) {
+    var ws = tokens(norm(t));
+    if (!ws.length || ws.length > 5 || /[.!?\u061F]\s*$/.test(t)) return false;
+    for (var i = 0; i < ws.length; i++) { var w = ws[i].replace(/^[وف](?=.{3,})/, ''); if (/^[يتن][\u0621-\u064A]{3,}$/.test(w) || FULLW.indexOf(ws[i]) >= 0) return false; }
+    return true;
+  }
+  function withBa(t) { var w = t.split(/\s+/)[0], rest = t.slice(w.length); return (/^ال/.test(w) ? 'بال' + w.slice(2) : 'ب' + w) + rest; }
+  function complete(head, body) {
+    var hn = tokens(norm(head)), hl = hn.length && PREP.indexOf(hn[hn.length - 1]) >= 0 ? head : null;
+    var first = hn[0] === 'من' ? hn[1] : hn[0], method = !!first && METHOD.indexOf(bare(first)) >= 0;
+    var out = body.slice(), changed = false, cur = null;
+    for (var i = 0; i < out.length; i++) {
+      var it = item(out[i]);
+      if (/[:\uFF1A]\s*$/.test(it.text)) { cur = { lead: it.text.replace(/[:\uFF1A]\s*$/, '').trim(), kind: it.kind }; continue; }
+      if (cur) {
+        if (it.kind && it.kind !== cur.kind) { if (isFragment(it.text)) { out[i] = it.pre + cur.lead + ' ' + it.text; changed = true; } continue; }
+        cur = null;
+      }
+      if (!isFragment(it.text)) continue;
+      if (hl) { out[i] = it.pre + hl + ' ' + it.text; changed = true; }
+      else if (method) { out[i] = it.pre + 'يؤخذ ' + withBa(it.text); changed = true; }
+    }
+    return { lines: out, changed: changed };
   }
   /* هل السطر عنوان؟ يعيد نصّه بلا زخرفة ولا نقطتين، أو null */
   function asHeading(line, cats) {
@@ -224,12 +271,11 @@
       if (RULE_LINE.test(line)) { dropped = true; continue; }
       var h = asHeading(line, cats);
       if (h !== null) {
-        var hits = listHits(norm(h), cats);
-        if (wordCount(h) <= 2 && hits.length === 1) { dropped = true; hint = hits[0]; continue; }   // توجيه إلى قائمة
+        if (isRouteHead(h, cats)) { dropped = true; hint = listHits(norm(h), cats)[0]; continue; }   // توجيه إلى قائمة
         var j = i; while (j < L.length && isSkippable(L[j])) j++;                                       // عنوان مربّع: يجمع ما يليه
         var body = [];
         while (j < L.length && L[j] && !RULE_LINE.test(L[j]) && asHeading(L[j], cats) === null) { body.push(L[j]); j++; }
-        if (body.length) { items.push({ t: body.join('\n'), head: h, hint: hint, block: true }); lines += body.length; i = j; continue; }
+        if (body.length) { var cp = complete(h, body); items.push({ t: cp.lines.join('\n'), raw: cp.changed ? body.join('\n') : null, head: h, hint: hint, block: true }); lines += body.length; i = j; continue; }
         dropped = false;                                                                                  // عنوان بلا محتوى: يُعامل كسطر عادي
       }
       line = line.replace(BULLET, '').trim(); if (!line) continue;
@@ -247,7 +293,7 @@
     var out = [];
     for (var a = 0; a < items.length; a++) {
       var it = items[a];
-      if (it.block) { out.push({ text: it.t, hint: it.hint, head: it.head }); continue; }
+      if (it.block) { var bo = { text: it.t, hint: it.hint, head: it.head }; if (it.raw) bo.raw = it.raw; out.push(bo); continue; }
       var nx = items[a + 1];
       if (it.lead && nx && !nx.block) { nx.t = it.t + ' ' + nx.t; continue; }
       if (wordCount(it.t) < 3) {

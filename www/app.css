@@ -57,3 +57,4 @@ html[data-theme="dark"] .note { background: color-mix(in oklch, var(--card) 90%,
 .toast-act { margin-inline-start: .8rem; padding: .15rem .8rem; border-radius: 9999px; font-size: .85rem; font-weight: 700; color: var(--primary); background: var(--primary-foreground); }
 
 .note-title { font-size: 1.12rem; line-height: 1.7; color: color-mix(in oklch, var(--gold) 70%, var(--ink)); }
+.note-orig { justify-self: start; padding: 0; font-size: .8rem; color: var(--muted-foreground); text-decoration: underline; background: none; }

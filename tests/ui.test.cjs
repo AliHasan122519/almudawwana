@@ -58,6 +58,17 @@ let ok = 0, bad = 0; const check = (name, cond) => { console.log((cond ? 'OK   '
   await p.goBack(); await p.waitForTimeout(250);
   await p.click("#toast .toast-act");
   await p.fill('#note', '');
+  // تكميل المعنى (مثال طرق استقراء المنامات) والنص الأصلي
+  await p.fill('#note', 'طرق استقراء المنامات:\n\n1- قاعدة الإشتقاق\n2- قاعدة التشبيه\n\nأنواع الرؤى:\n\n1- محمود ظاهرًا محمود باطنًا'); await p.click('#plus'); await p.waitForTimeout(200);
+  const st = await p.evaluate(() => JSON.parse(localStorage.getItem('mdw-data-v1')).notes.filter((n) => n.head === 'طرق استقراء المنامات')[0]);
+  check('البند يُكمَّل ويُحفظ الأصل', st && st.text.startsWith('1- يؤخذ بقاعدة الإشتقاق') && st.raw.startsWith('1- قاعدة الإشتقاق'));
+  const li = await p.evaluate((id) => JSON.parse(localStorage.getItem('mdw-data-v1')).cats.findIndex((c) => c.id === id) + 1, await p.evaluate(() => JSON.parse(localStorage.getItem('mdw-data-v1')).notes.filter((n) => n.head === 'طرق استقراء المنامات')[0].cat));
+  await p.click('#cats button:nth-child(' + li + ')'); await p.waitForTimeout(250);
+  await p.click('.note-orig'); await p.waitForTimeout(100);
+  check('زر النص الأصلي يعرض ما كُتب', (await p.$$eval('.panel .note p', (a) => a.map((x) => x.textContent))).some((x) => x.startsWith('1- قاعدة الإشتقاق')));
+  await p.screenshot({ path: path.resolve(__dirname, '../shots/complete.png') });
+  await p.goBack(); await p.waitForTimeout(250);
+  await p.click('#toast .toast-act').catch(() => {}); await p.fill('#note', '');
   // قائمة جديدة
   await p.click('#add-cat'); await p.fill('.dlg input', 'تجويد'); await p.press('.dlg input', 'Enter'); await p.waitForTimeout(250);
   check('قائمة جديدة', (await names()).includes('تجويد') && (await p.$$('.dlg')).length === 0);
@@ -81,6 +92,11 @@ let ok = 0, bad = 0; const check = (name, cond) => { console.log((cond ? 'OK   '
   await p.click('.panel-head button[aria-label="تغيير اسم القائمة"]'); await p.waitForTimeout(150);
   await p.fill('.dlg input', 'علوم التجويد'); await p.press('.dlg input', 'Enter'); await p.waitForTimeout(250);
   check('تغيّر العنوان داخل القائمة والقائمة الرئيسية', (await p.textContent('.panel-head h2')) === 'علوم التجويد' && (await names()).includes('علوم التجويد') && !(await names()).includes('تجويد'));
+  // الحذف يطلب التأكيد دائمًا، والإلغاء لا يحذف
+  await p.click('.panel-head button[aria-label="حذف القائمة"]'); await p.waitForTimeout(150);
+  check('تأكيد حذف القائمة برسالة واضحة', (await p.textContent('.dlg')).includes('علوم التجويد') && (await p.textContent('.dlg')).includes('لا يمكن التراجع'));
+  await p.click('.dlg .drawer-item'); await p.waitForTimeout(250);
+  check('الإلغاء لا يحذف القائمة', (await p.$$('.dlg')).length === 0 && (await p.$$('.panel')).length === 1 && (await names()).includes('علوم التجويد'));
   // حذف القائمة
   await p.click('.panel-head button[aria-label="حذف القائمة"]'); await p.waitForTimeout(150); await p.click('.dlg .go'); await p.waitForTimeout(400);
   check('حُذفت القائمة وأُغلقت الصفحة', !(await names()).includes('علوم التجويد') && (await p.$$('.panel')).length === 0 && (await p.$$('.dlg')).length === 0);

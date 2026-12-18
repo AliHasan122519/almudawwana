@@ -72,9 +72,10 @@
     d.box.appendChild(input); d.box.appendChild(ok); pushLayer(d.back); setTimeout(function () { input.focus(); if (existing) input.select(); }, 60);
   }
 
-  function confirmDialog(label, onYes) {
+  function confirmDialog(label, onYes, message) {
     var d = dialog(), yes = el('button', 'go danger', label), no = el('button', 'drawer-item'); yes.type = 'button'; no.type = 'button'; no.appendChild(el('span', 'drawer-label', 'إلغاء'));
     yes.addEventListener('click', function () { closeTop(); onYes(); }); no.addEventListener('click', function () { closeTop(); });
+    if (message) d.box.appendChild(el('p', 'dlg-note strong', message));
     d.box.appendChild(yes); d.box.appendChild(no); pushLayer(d.back);
   }
 
@@ -129,7 +130,7 @@
       var r = C.classify(full, state.cats, { topics: state.topics, notes: made.concat(state.notes) });
       state.topics = r.allTopics;
       var to = part.hint && cat(part.hint) ? part.hint : r.cat;
-      var nn = { id: uid(), cat: to, text: part.text, ts: ts + (parts.length - i), topic: r.topic || null }; if (part.head) nn.head = part.head; made.push(nn);
+      var nn = { id: uid(), cat: to, text: part.text, ts: ts + (parts.length - i), topic: r.topic || null }; if (part.head) nn.head = part.head; if (part.raw) nn.raw = part.raw; made.push(nn);
       counts[to] = (counts[to] || 0) + 1;
     });
     state.notes = made.concat(state.notes);
@@ -151,16 +152,18 @@
     var head = el('div', 'panel-head'), bk = btn('back', 'رجوع', 'back'); bk.addEventListener('click', function () { closeTop(); });
     var title = el('h2', null, c.name); head.appendChild(bk); head.appendChild(title);
     var ren = btn('icon-btn', 'تغيير اسم القائمة', 'edit'); ren.addEventListener('click', function () { nameDialog(c, function () { title.textContent = c.name; }); }); head.appendChild(ren);
-    if (!c.builtin) { var del = btn('icon-btn', 'حذف القائمة', 'trash'); del.addEventListener('click', function () { confirmDialog('حذف القائمة', function () { state.notes = state.notes.filter(function (n) { return n.cat !== id; }); state.cats = state.cats.filter(function (x) { return x.id !== id; }); if (chosen === id) setChosen(null); save(); closeTop(); renderCats(); }); }); head.appendChild(del); }
+    if (!c.builtin) { var del = btn('icon-btn', 'حذف القائمة', 'trash'); del.addEventListener('click', function () { confirmDialog('حذف القائمة', function () { state.notes = state.notes.filter(function (n) { return n.cat !== id; }); state.cats = state.cats.filter(function (x) { return x.id !== id; }); if (chosen === id) setChosen(null); save(); closeTop(); renderCats(); }, 'سيُحذف «' + c.name + '» مع كل ما فيه (' + state.notes.filter(function (n) { return n.cat === id; }).length + ' معلومة). لا يمكن التراجع.'); }); head.appendChild(del); }
     panel.appendChild(head);
     var list = el('div', 'notes'); panel.appendChild(list);
     function paint() {
       list.textContent = '';
       state.notes.filter(function (n) { return n.cat === id; }).forEach(function (n) {
-        var card = el('article', 'note'); if (n.head) card.appendChild(el('strong', 'note-title', n.head)); card.appendChild(el('p', null, n.text));
+        var card = el('article', 'note'); if (n.head) card.appendChild(el('strong', 'note-title', n.head));
+        var body = el('p', null, n.text); card.appendChild(body);
+        if (n.raw) { var tg = el('button', 'note-orig', 'النص الأصلي'), showRaw = false; tg.type = 'button'; tg.addEventListener('click', function () { showRaw = !showRaw; body.textContent = showRaw ? n.raw : n.text; tg.textContent = showRaw ? 'النص المكمَّل' : 'النص الأصلي'; }); card.appendChild(tg); }
         var tools = el('div', 'note-tools');
         var mv = btn('icon-btn', 'نقل', 'move'); mv.addEventListener('click', function () { picker(null, function (to) { var t = cat(to); if (!t) return; C.learn(t, (n.head ? n.head + ' ' : '') + n.text, cat(n.cat)); n.cat = to; save(); paint(); renderCats(); }, id); });
-        var rm = btn('icon-btn', 'حذف', 'trash'); rm.addEventListener('click', function () { confirmDialog('حذف', function () { state.notes = state.notes.filter(function (x) { return x !== n; }); save(); paint(); renderCats(); }); });
+        var rm = btn('icon-btn', 'حذف', 'trash'); rm.addEventListener('click', function () { confirmDialog('حذف', function () { state.notes = state.notes.filter(function (x) { return x !== n; }); save(); paint(); renderCats(); }, 'هل تريد حذف هذه المعلومة؟'); });
         tools.appendChild(mv); tools.appendChild(rm); card.appendChild(tools); list.appendChild(card);
       });
     }
@@ -193,7 +196,7 @@
     o.notes.forEach(function (n) {
       if (!n || typeof n.text !== 'string' || !n.text.trim() || typeof n.id !== 'string' || ids[n.id]) return;
       var to = map[n.cat] || (cat(n.cat) ? n.cat : 'fawaid');
-      var nn = { id: n.id, cat: to, text: n.text, ts: Number(n.ts) || 0, topic: typeof n.topic === 'string' ? n.topic : null }; if (typeof n.head === 'string' && n.head) nn.head = n.head; state.notes.push(nn); ids[n.id] = 1; added++;
+      var nn = { id: n.id, cat: to, text: n.text, ts: Number(n.ts) || 0, topic: typeof n.topic === 'string' ? n.topic : null }; if (typeof n.head === 'string' && n.head) nn.head = n.head; if (typeof n.raw === 'string' && n.raw) nn.raw = n.raw; state.notes.push(nn); ids[n.id] = 1; added++;
     });
     state.notes.sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
     if (o.topics && typeof o.topics === 'object') Object.keys(o.topics).forEach(function (k) { var v = Number(o.topics[k]); if (v > 0 && v > (state.topics[k] || 0)) state.topics[k] = v; });
