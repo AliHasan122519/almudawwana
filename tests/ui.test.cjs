@@ -32,6 +32,22 @@ let ok = 0, bad = 0; const check = (name, cond) => { console.log((cond ? 'OK   '
   await p.screenshot({ path: path.resolve(__dirname, '../shots/panel.png') });
   await p.goBack(); await p.waitForTimeout(250);
   check('زر الرجوع يغلق الصفحة', (await p.$$('.panel')).length === 0);
+  // نص طويل: كل معلومة إلى قائمتها مع تراجع، والعناوين تُحذف
+  const before = await p.$$eval('#cats .cnt', (a) => a.map((x) => Number(x.textContent)));
+  await p.fill('#note', 'معلومات متفرقة:\nعدد أجزاء القرآن 30 جزءا\nالقاعدة: اليقين لا يزول بالشك\nالأصل في الأشياء الإباحة\nورد لفظ الرحمة في القرآن 114 مرة'); await p.click('#plus'); await p.waitForTimeout(200);
+  const after = await p.$$eval('#cats .cnt', (a) => a.map((x) => Number(x.textContent)));
+  check('النص المتعدد قُسّم إلى 4 معلومات (العنوان محذوف)', after.reduce((x, y) => x + y, 0) - before.reduce((x, y) => x + y, 0) === 4 && (await p.textContent('#toast')).includes('4 معلومات'));
+  await p.screenshot({ path: path.resolve(__dirname, '../shots/split.png') });
+  await p.click('#toast .toast-act'); await p.waitForTimeout(200);
+  check('التراجع يعيد الحال والنص', (await p.$$eval('#cats .cnt', (a) => a.map((x) => Number(x.textContent)))).join() === before.join() && (await p.inputValue('#note')).includes('الأصل في الأشياء الإباحة'));
+  await p.fill('#note', 'قواعد:\nلا ضرر ولا ضرار'); await p.click('#plus'); await p.waitForTimeout(200);
+  await p.click('#cats button:nth-child(2)'); await p.waitForTimeout(250);
+  const qn = await p.$$eval('.panel .note p', (a) => a.map((x) => x.textContent));
+  check('عنوان «قواعد:» يوجّه المعلومة ولا يُحفظ', qn[0] === 'لا ضرر ولا ضرار' && !qn.some((x) => x.includes('قواعد:')));
+  await p.goBack(); await p.waitForTimeout(250);
+  await p.click('#cats button:nth-child(2)'); await p.waitForTimeout(250);
+  await p.click('.note-tools button:last-child'); await p.waitForTimeout(150); await p.click('.dlg .go'); await p.waitForTimeout(250);
+  await p.goBack(); await p.waitForTimeout(250);
   // قائمة جديدة
   await p.click('#add-cat'); await p.fill('.dlg input', 'تجويد'); await p.press('.dlg input', 'Enter'); await p.waitForTimeout(250);
   check('قائمة جديدة', (await names()).includes('تجويد') && (await p.$$('.dlg')).length === 0);

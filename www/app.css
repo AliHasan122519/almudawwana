@@ -53,3 +53,5 @@ html[data-theme="dark"] .note { background: color-mix(in oklch, var(--card) 90%,
 
 .cat-btn .cnt{margin-inline-start:auto;margin-inline-end:.6rem;min-width:1.9rem;height:1.9rem;padding:0 .5rem;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:.95rem;font-weight:700;font-family:Arial,sans-serif;background:rgba(201,162,74,.18);color:#a8842f;direction:ltr}
 [data-theme="dark"] .cat-btn .cnt{background:rgba(201,162,74,.22);color:#e3c27a}
+
+.toast-act { margin-inline-start: .8rem; padding: .15rem .8rem; border-radius: 9999px; font-size: .85rem; font-weight: 700; color: var(--primary); background: var(--primary-foreground); }

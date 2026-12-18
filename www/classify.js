@@ -167,6 +167,74 @@
     if (from && from.kw) keys(norm(text)).forEach(function (w) { if (from.kw[w]) { from.kw[w] -= 1; if (from.kw[w] <= 0) delete from.kw[w]; } });
   }
 
-  var api = { norm: norm, classify: classify, learn: learn, topicScores: topicScores, topicOf: topicOf, DEFAULTS: DEFAULTS, template: template, TOPICS: TOPICS.map(function (t) { return { id: t.id, name: t.name }; }) };
+
+  /* ====== تقسيم النص الطويل إلى معلومات (وتمييز العناوين عن المعلومة) ======
+     parse(text, cats) ← [{ text, hint }]
+     - كل سطر معلومة، والسطر الطويل (أكثر من 140 حرفًا) يُقسَّم إلى جمله، وتُزال علامات القوائم (1- • -).
+     - العناوين لا تُحفظ: «فوائد:» أو «من فوائد الصيام:» (تنتهي بنقطتين، 5 كلمات فأقل)، و«**قواعد**» و«### أصول» و«=== فوائد ===»،
+       وكلمة واحدة هي اسم قائمة («قواعد»)، و«أولا: الفوائد». وما بعد العنوان يأخذ hint = القائمة التي سمّاها العنوان (إن سمّى قائمة واحدة).
+     - عنوان طويل ينتهي بنقطتين يُضمّ إلى ما بعده (تمهيد لا عنوان). والقطع الأقل من 3 كلمات تُضمّ إلى جارتها.
+     - «القاعدة: كذا» ليست عنوانًا لأن بعد النقطتين معلومة. وإن لم يكن في النص أكثر من معلومة بلا عناوين أُعيد النص كما هو. */
+  var BULLET = /^\s*(?:[-\u2013\u2014\u2022\u25AA\u25CF*\u25E6]+|\(?[0-9\u0660-\u0669]{1,3}\s*[.)\-\u2013\u2014]|\([\u0621-\u064A]\)|[\u0621-\u064A][.)\-])\s*/;
+  var DECO = /^\s*(?:[=*_~\-\u2013\u2014]{2,}|\[|\u3010|\u300A)\s*(.+?)\s*(?:[=*_~\-\u2013\u2014]{2,}|\]|\u3011|\u300B)\s*$/;
+  var RULE_LINE = /^[\s=*_~\-\u2013\u2014#.\u2500-\u257F]{3,}$/;
+  var ORD = norm('أولا ثانيا ثالثا رابعا خامسا سادسا سابعا ثامنا تاسعا عاشرا').split(' ');
+  var ALIAS = { fawaid: 'فوائد فائدة', qawaid: 'قواعد قاعدة ضوابط ضابط', usul: 'أصول أصل أركان', idaat: 'إضاءات إضاءة لفتات لفتة لطائف' };
+  Object.keys(ALIAS).forEach(function (k) { ALIAS[k] = norm(ALIAS[k]).split(' '); });
+  function bare(w) { return w.replace(/^ال(?=.{2,})/, ''); }
+  function wordCount(s) { return s.split(/\s+/).filter(Boolean).length; }
+  /* القوائم التي يسمّيها النص (بعد التطبيع): أسماؤها الحالية، ومرادفات الأربع الأصلية */
+  function listHits(n, cats) {
+    var toks = tokens(n).map(bare), hit = [];
+    (cats || []).forEach(function (c) {
+      var names = tokens(norm(c.name)).map(bare).filter(function (w) { return w.length >= 3 && !STOP[w]; });
+      if (c.builtin && ALIAS[c.id]) names = names.concat(ALIAS[c.id].map(bare));
+      if (names.some(function (x) { return toks.indexOf(x) >= 0; })) hit.push(c.id);
+    });
+    return hit;
+  }
+  function parse(text, cats) {
+    var raw = String(text || '').replace(/\r/g, '').trim();
+    if (!raw) return [];
+    var items = [], hint = null, dropped = false, lines = 0;
+    function head(h) { dropped = true; var hits = listHits(norm(h), cats); hint = hits.length === 1 ? hits[0] : null; }
+    raw.split(/\n+/).forEach(function (line0) {
+      var line = line0.trim(); if (!line) return;
+      lines++;
+      if (RULE_LINE.test(line)) { dropped = true; return; }
+      var m = DECO.exec(line);
+      if (/^#{1,6}\s+\S/.test(line)) { head(line.replace(/^#{1,6}\s+/, '')); return; }
+      if (m && wordCount(m[1]) <= 6) { head(m[1]); return; }
+      line = line.replace(BULLET, '').trim(); if (!line) return;
+      var first = line.split(/\s+/)[0];
+      if (ORD.indexOf(norm(first)) >= 0) {                       // «أولا: ...»
+        var rest = line.slice(first.length).replace(/^[\s:\-\u2013.)\u061B]+/, '').trim();
+        if (!rest) { dropped = true; return; }
+        if (wordCount(rest) <= 2 && listHits(norm(rest), cats).length) { head(rest); return; }
+        line = rest; dropped = true;
+      }
+      var ln = norm(line), colon = /[:\uFF1A]\s*$/.test(line);
+      if (colon && wordCount(ln) <= 5) { head(line.replace(/[:\uFF1A]\s*$/, '')); return; }
+      if (!colon && tokens(ln).length === 1 && listHits(ln, cats).length) { head(line); return; }
+      var sents = line.length > 140 ? line.replace(/([.!?\u061F\u06D4])(\s+)/g, '$1\u0001').split('\u0001').map(function (x) { return x.trim(); }).filter(Boolean) : [line];
+      if (sents.length < 2) sents = [line];
+      sents.forEach(function (x, i) { items.push({ t: x, hint: hint, lead: colon && i === sents.length - 1 }); });
+    });
+    var out = [];
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (it.lead && i + 1 < items.length) { items[i + 1].t = it.t + ' ' + items[i + 1].t; continue; }
+      if (wordCount(it.t) < 3) {
+        if (out.length) { out[out.length - 1].text += ' ' + it.t; continue; }
+        if (i + 1 < items.length) { items[i + 1].t = it.t + ' ' + items[i + 1].t; continue; }
+      }
+      out.push({ text: it.t, hint: it.hint });
+    }
+    if (!out.length || (out.length === 1 && !dropped && lines === 1)) return [{ text: raw, hint: null }];
+    return out;
+  }
+  function split(text, cats) { return parse(text, cats).map(function (x) { return x.text; }); }
+
+  var api = { norm: norm, parse: parse, split: split, classify: classify, learn: learn, topicScores: topicScores, topicOf: topicOf, DEFAULTS: DEFAULTS, template: template, TOPICS: TOPICS.map(function (t) { return { id: t.id, name: t.name }; }) };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Classify = api;
 })(typeof window !== 'undefined' ? window : globalThis);

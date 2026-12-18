@@ -78,7 +78,13 @@
     d.box.appendChild(yes); d.box.appendChild(no); pushLayer(d.back);
   }
 
-  var toastT; function toast(msg) { var t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { t.hidden = true; }, 2600); }
+  var toastT;
+  /* رسالة قصيرة؛ ومع act = {label, fn} يظهر فيها زر (مثل «تراجع») */
+  function toast(msg, act) {
+    var t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT);
+    if (act) { var b = el('button', 'toast-act', act.label); b.type = 'button'; b.addEventListener('click', function () { t.hidden = true; clearTimeout(toastT); act.fn(); }); t.appendChild(b); }
+    toastT = setTimeout(function () { t.hidden = true; }, act ? 7000 : 2600);
+  }
 
   /* ---------- الشاشة الرئيسية ---------- */
   function renderCats() {
@@ -103,6 +109,8 @@
   $('composer').addEventListener('submit', function (e) {
     e.preventDefault();
     var text = note.value.trim(); if (!text) { note.focus(); return; }
+    // نص طويل بمعلومات متعددة أو فيه عناوين (ولم يختر المستخدم قائمة): كل معلومة إلى قائمتها والعناوين تُحذف
+    if (!(chosen && cat(chosen))) { var parts = C.parse(text, state.cats); if (parts.length > 1 || (parts[0] && (parts[0].text !== text || parts[0].hint))) { addMany(text, parts); return; } }
     var r = C.classify(text, state.cats, { topics: state.topics, notes: state.notes });
     var target = chosen && cat(chosen) ? chosen : r.cat;
     if (chosen) C.learn(cat(chosen), text, chosen !== r.cat ? cat(r.cat) : null);
@@ -111,6 +119,29 @@
     renderCats(); if (save()) toast('أُضيفت إلى ' + cat(target).name);
     note.value = ''; grow(); note.blur(); setChosen(null);
   });
+
+
+  /* إضافة نص طويل: يُقسَّم إلى معلومات (بلا العناوين)، وتُصنَّف كل معلومة وحدها (أو بحسب عنوانها)، مع «تراجع» */
+  function addMany(text, parts) {
+    var prevTopics = JSON.parse(JSON.stringify(state.topics)), made = [], counts = {}, ts = Date.now();
+    parts.forEach(function (part, i) {
+      var r = C.classify(part.text, state.cats, { topics: state.topics, notes: made.concat(state.notes) });
+      state.topics = r.allTopics;
+      var to = part.hint && cat(part.hint) ? part.hint : r.cat;
+      made.push({ id: uid(), cat: to, text: part.text, ts: ts + (parts.length - i), topic: r.topic || null });
+      counts[to] = (counts[to] || 0) + 1;
+    });
+    state.notes = made.concat(state.notes);
+    var ok = save(); renderCats();
+    note.value = ''; grow(); note.blur(); setChosen(null);
+    var summary = Object.keys(counts).map(function (id) { return cat(id).name + ' ' + counts[id]; }).join('، ');
+    var msg = parts.length > 1 ? 'قُسّم النص إلى ' + parts.length + ' معلومات: ' + summary : 'أُضيفت إلى ' + summary.replace(/ 1$/, '');
+    if (ok) toast(msg, { label: 'تراجع', fn: function () {
+      var ids = {}; made.forEach(function (m) { ids[m.id] = 1; });
+      state.notes = state.notes.filter(function (n) { return !ids[n.id]; }); state.topics = prevTopics; save(); renderCats();
+      note.value = text; grow(); note.focus();
+    } });
+  }
 
   /* ---------- صفحة قائمة ---------- */
   function openCat(id) {
