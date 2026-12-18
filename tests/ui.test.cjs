@@ -1,0 +1,106 @@
+/* اختبار الواجهة: NODE_PATH=$(npm root -g) node tests/ui.test.cjs */
+const { chromium } = require('playwright'); const path = require('path');
+const URL = 'file://' + path.resolve(__dirname, '../www/index.html');
+let ok = 0, bad = 0; const check = (name, cond) => { console.log((cond ? 'OK   ' : 'FAIL ') + name); cond ? ok++ : bad++; };
+(async () => {
+  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 400, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'] }); const p = await ctx.newPage();
+  // نسخة وهمية من إضافة التحديث الأصلية (على الجهاز تنفّذها Java)
+  await ctx.addInitScript(() => {
+    window.__calls = []; window.__remote = { versionCode: 9, versionName: '1.0.9', notes: 'ميزة جديدة', sha256: 'abc', newer: true };
+    window.Capacitor = { isNativePlatform: () => true, registerPlugin: () => ({
+      info: async () => ({ versionCode: 5, versionName: '1.0.5', canInstall: true }),
+      check: async (a) => { window.__calls.push(['check', a.repo]); return window.__remote; },
+      install: async (a) => { window.__calls.push(['install', a.repo, a.sha256]); },
+      progress: async () => ({ state: 'downloading', done: 50, total: 100, error: '' }) }) };
+  });
+  const errs = []; p.on('pageerror', (e) => errs.push(String(e))); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+  await p.goto(URL);
+  const names = () => p.$$eval('#cats .drawer-label', (a) => a.map((x) => x.textContent));
+  check('أربع قوائم افتراضية', JSON.stringify(await names()) === JSON.stringify(['فوائد', 'قواعد', 'أصول', 'إضاءات']));
+  check('لا زر «المزيد»', (await p.$$('#menu, .menu-toggle')).length === 0);
+  const add = async (t) => { await p.fill('#note', t); await p.click('#plus'); await p.waitForTimeout(80); return p.textContent('#toast'); };
+  check('عدد السور ← فوائد', (await add('عدد سور القرآن 114')).includes('فوائد'));
+  check('لفظ يوم 365 ← إضاءات', (await add('القرآن ذكرت فيه لفظ يوم بالمفرد 365 مرة')).includes('إضاءات'));
+  check('قاعدة', (await add('القاعدة: كل ما أوجب الحد فهو كبيرة')).includes('قواعد'));
+  check('أصل', (await add('الأصل في العبادات التوقيف')).includes('أصول'));
+  check('الحقل يفرغ بعد الإضافة', (await p.inputValue('#note')) === '');
+  const cnts = await p.$$eval('#cats .cat-btn', (a) => a.map((b) => (b.querySelector('.cnt') || {}).textContent || ''));
+  check('العدادات 1 لكل قائمة', cnts.join(',') === '1,1,1,1');
+  // فتح قائمة
+  await p.click('#cats button:nth-child(1)'); await p.waitForTimeout(250);
+  check('صفحة فوائد فيها المعلومة', (await p.$$eval('.panel .note p', (a) => a.map((x) => x.textContent))).join('|') === 'عدد سور القرآن 114');
+  await p.screenshot({ path: path.resolve(__dirname, '../shots/panel.png') });
+  await p.goBack(); await p.waitForTimeout(250);
+  check('زر الرجوع يغلق الصفحة', (await p.$$('.panel')).length === 0);
+  // قائمة جديدة
+  await p.click('#add-cat'); await p.fill('.dlg input', 'تجويد'); await p.press('.dlg input', 'Enter'); await p.waitForTimeout(250);
+  check('قائمة جديدة', (await names()).includes('تجويد') && (await p.$$('.dlg')).length === 0);
+  // اختيار يدوي
+  await p.fill('#note', 'أحكام النون الساكنة أربعة'); await p.click('#pick'); await p.waitForTimeout(150);
+  await p.screenshot({ path: path.resolve(__dirname, '../shots/picker.png') });
+  await p.click('.dlg .drawer-item:has-text("تجويد")'); await p.waitForTimeout(250);
+  check('القائمة المنبثقة تُغلق ويظهر الاسم', (await p.$$('.dlg')).length === 0 && (await p.textContent('#pick-label')) === 'تجويد');
+  check('الإضافة إلى المختارة', (await (async () => { await p.click('#plus'); await p.waitForTimeout(80); return p.textContent('#toast'); })()).includes('تجويد') && (await p.textContent('#pick-label')) === 'اختر');
+  // نقل وحذف
+  await p.click('#cats button:nth-child(5)'); await p.waitForTimeout(250);
+  check('المعلومة في تجويد', (await p.$$('.panel .note')).length === 1);
+  await p.click('.note-tools button:first-child'); await p.waitForTimeout(150);
+  await p.click('.dlg .drawer-item:has-text("قواعد")'); await p.waitForTimeout(250);
+  check('نُقلت', (await p.$$('.panel .note')).length === 0);
+  // تغيير الاسم من داخل القائمة
+  await p.click('.panel-head button[aria-label="تغيير اسم القائمة"]'); await p.waitForTimeout(150);
+  check('حوار الاسم معبّأ بالاسم الحالي', (await p.inputValue('.dlg input')) === 'تجويد');
+  await p.fill('.dlg input', 'قواعد'); await p.press('.dlg input', 'Enter'); await p.waitForTimeout(250);
+  check('اسم مكرر يُرفض ويبقى الاسم', (await p.textContent('.panel-head h2')) === 'تجويد' && (await p.textContent('#toast')).includes('مستخدم'));
+  await p.click('.panel-head button[aria-label="تغيير اسم القائمة"]'); await p.waitForTimeout(150);
+  await p.fill('.dlg input', 'علوم التجويد'); await p.press('.dlg input', 'Enter'); await p.waitForTimeout(250);
+  check('تغيّر العنوان داخل القائمة والقائمة الرئيسية', (await p.textContent('.panel-head h2')) === 'علوم التجويد' && (await names()).includes('علوم التجويد') && !(await names()).includes('تجويد'));
+  // حذف القائمة
+  await p.click('.panel-head button[aria-label="حذف القائمة"]'); await p.waitForTimeout(150); await p.click('.dlg .go'); await p.waitForTimeout(400);
+  check('حُذفت القائمة وأُغلقت الصفحة', !(await names()).includes('علوم التجويد') && (await p.$$('.panel')).length === 0 && (await p.$$('.dlg')).length === 0);
+  // حفظ بعد إعادة التحميل
+  await p.reload(); await p.click('#cats button:nth-child(4)'); await p.waitForTimeout(250);
+  check('الحفظ بعد إعادة التحميل', (await p.$$eval('.panel .note p', (a) => a.map((x) => x.textContent))).join('|').includes('365'));
+  await p.goBack(); await p.waitForTimeout(200);
+  // التحديث من داخل التطبيق
+  check('أيقونة التحديث مخفية افتراضيًا', !(await p.isVisible('#update')));
+  for (let i = 0; i < 5; i++) await p.click('.hero h1');
+  await p.waitForTimeout(250);
+  check('حوار التحديث يعرض الإصدار الحالي', (await p.textContent('.dlg')).includes('1.0.5'));
+  await p.fill('.dlg input', 'خطأ'); await p.click('.dlg .go'); await p.waitForTimeout(100);
+  check('اسم مستودع غير صالح يُرفض', (await p.textContent('.dlg')).includes('owner/repo') && (await p.evaluate(() => window.__calls.length)) === 0);
+  await p.fill('.dlg input', 'ali/mudawwana'); await p.click('.dlg .go'); await p.waitForTimeout(250);
+  check('الفحص يجد إصدارًا أحدث', (await p.textContent('.dlg')).includes('1.0.9') && (await p.textContent('.dlg .go')) === 'تحديث الآن' && (await p.isVisible('#update')));
+  await p.screenshot({ path: path.resolve(__dirname, '../shots/update.png') });
+  await p.click('.dlg .go'); await p.waitForTimeout(600);
+  check('التثبيت يُستدعى بالمستودع والبصمة', JSON.stringify(await p.evaluate(() => window.__calls.filter((c) => c[0] === 'install'))) === JSON.stringify([['install', 'ali/mudawwana', 'abc']]) && (await p.textContent('.dlg')).includes('تثبيت'));
+  await p.goBack(); await p.waitForTimeout(250);
+  check('المستودع محفوظ', (await p.evaluate(() => localStorage.getItem('mdw-update-repo'))) === 'ali/mudawwana');
+  await p.reload(); await p.evaluate(() => { window.__remote = { versionCode: 5, versionName: '1.0.5', newer: false }; });
+  for (let i = 0; i < 5; i++) await p.click('.hero h1'); await p.waitForTimeout(200); await p.click('.dlg .go'); await p.waitForTimeout(250);
+  check('لا تحديث: أنت على أحدث إصدار', (await p.textContent('.dlg')).includes('أحدث إصدار'));
+  await p.goBack(); await p.waitForTimeout(200);
+  // نسخة احتياطية واستعادة
+  await p.click('#backup'); await p.waitForTimeout(150);
+  await p.screenshot({ path: path.resolve(__dirname, '../shots/backup.png') });
+  await p.click('.dlg .go'); await p.waitForTimeout(250);
+  const bk = await p.evaluate(() => navigator.clipboard.readText());
+  check('النسخة الاحتياطية تُنسخ وتحوي المعلومات', bk.includes('mudawwana') && bk.includes('365') && !bk.includes('"tpl"'));
+  await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(150);
+  check('بعد المسح لا عدادات', (await p.$$('#cats .cnt')).length === 0);
+  await p.click('#backup'); await p.waitForTimeout(150);
+  await p.fill('.dlg textarea', 'ليست نسخة'); await p.click('.dlg .drawer-item'); await p.waitForTimeout(100);
+  check('نص غير صالح يُرفض', (await p.textContent('#toast')).includes('ليس نسخة') && (await p.$$('.dlg')).length === 1);
+  await p.fill('.dlg textarea', bk); await p.click('.dlg .drawer-item'); await p.waitForTimeout(300);
+  check('الاستعادة ترجع المعلومات', (await p.$$eval('#cats .cnt', (a) => a.map((x) => x.textContent))).join(',') === '1,2,1,1' && (await p.$$('.dlg')).length === 0);
+  await p.click('#backup'); await p.waitForTimeout(150); await p.fill('.dlg textarea', bk); await p.click('.dlg .drawer-item'); await p.waitForTimeout(300);
+  check('الاستعادة مرتين لا تكرر', (await p.$$eval('#cats .cnt', (a) => a.map((x) => x.textContent))).join(',') === '1,2,1,1');
+  // بيانات تالفة لا تُمسح بصمت
+  await p.evaluate(() => localStorage.setItem('mdw-data-v1', '{تالف')); await p.reload(); await p.waitForTimeout(150);
+  check('بيانات تالفة: القوائم الأربع تعمل', (await names()).length === 4 && (await p.evaluate(() => localStorage.getItem('mdw-data-v1-corrupt'))) === '{تالف');
+  // الوضع
+  const t0 = await p.getAttribute('html', 'data-theme'); await p.click('#theme'); check('تبديل الوضع', (await p.getAttribute('html', 'data-theme')) !== t0);
+  await p.screenshot({ path: path.resolve(__dirname, '../shots/main-light.png') });
+  check('بلا أخطاء في الصفحة', errs.length === 0); if (errs.length) console.log(errs);
+  console.log(ok + ' نجح، ' + bad + ' فشل'); await b.close(); process.exit(bad ? 1 : 0);
+})();

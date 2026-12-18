@@ -1,0 +1,55 @@
+/* المدونة — ما يُضاف إلى تصميم styles.css */
+.add-cat { inset-inline-end: 3.8rem; }
+.backup-btn { inset-inline-end: 6.85rem; }
+.update-btn { inset-inline-end: 9.9rem; }
+.update-btn[hidden] { display: none; }
+.has-update::after { content: ''; position: absolute; top: .3rem; inset-inline-end: .3rem; width: .75rem; height: .75rem; border-radius: 50%; background: #e0523d; border: 2px solid var(--background); }
+.dlg .dlg-note { text-align: center; font-size: .95rem; line-height: 1.8; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.dlg .dlg-note.strong { color: var(--foreground); font-size: 1.05rem; }
+.dlg .go[disabled] { opacity: .6; }
+.composer { display: grid; gap: .6rem; margin-bottom: 1.4rem; }
+.field textarea { display: block; width: 100%; min-height: 4.2rem; max-height: 12rem; resize: none; padding: .9rem 1rem; border-radius: 1rem; border: 1px solid color-mix(in oklch, var(--gold) 35%, var(--border)); background: color-mix(in oklch, var(--card) 80%, transparent); color: var(--foreground); font-size: 1rem; line-height: 1.8; box-shadow: 0 1px 2px rgba(0, 0, 0, .06); transition: box-shadow .25s, border-color .25s; }
+.field textarea:focus { outline: 0; box-shadow: 0 0 0 3px color-mix(in oklch, var(--ember) 30%, transparent); border-color: var(--ember); }
+.composer-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.pick { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; flex: 1 1 auto; min-width: 0; height: 2.75rem; padding: 0 1rem; border-radius: .9rem; font-size: .95rem; color: var(--ink); border: 1px solid color-mix(in oklch, var(--gold) 35%, var(--border)); background: color-mix(in oklch, var(--parchment) 90%, white); }
+.pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick[data-set="1"] { background: color-mix(in oklch, var(--gold) 18%, var(--parchment)); }
+.plus { flex: none; width: 3.4rem; height: 2.75rem; padding: 0; border-radius: .9rem; }
+.cats { display: grid; gap: .6rem; }
+.cat-btn { padding: 1rem 1.1rem; font-size: 1.1rem; }
+.cat-btn .drawer-label { text-align: start; }
+.cat-btn svg { color: var(--muted-foreground); }
+
+/* القائمة المنبثقة */
+.dlg-back { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 1.25rem; background: rgba(2, 10, 8, .6); backdrop-filter: blur(2px); animation: fade .15s ease-out; }
+.dlg { width: min(22rem, 100%); max-height: 80vh; overflow-y: auto; display: grid; gap: .5rem; padding: 1rem; border-radius: 1.25rem; background: var(--background); color: var(--foreground); border: 1px solid color-mix(in oklch, var(--gold) 45%, var(--border)); box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .7); }
+.dlg .drawer-item { justify-content: center; text-align: center; }
+.dlg .drawer-item[aria-current="true"] { background: var(--primary); color: var(--primary-foreground); border-color: transparent; }
+.dlg input { width: 100%; height: 3rem; padding: 0 1rem; border-radius: .9rem; font-size: 1rem; color: var(--foreground); border: 1px solid color-mix(in oklch, var(--gold) 35%, var(--border)); background: color-mix(in oklch, var(--card) 80%, transparent); }
+.dlg input:focus { outline: 0; border-color: var(--ember); box-shadow: 0 0 0 3px color-mix(in oklch, var(--ember) 30%, transparent); }
+.dlg textarea { width: 100%; min-height: 5rem; resize: none; padding: .7rem 1rem; border-radius: .9rem; font-size: .9rem; color: var(--foreground); border: 1px solid color-mix(in oklch, var(--gold) 35%, var(--border)); background: color-mix(in oklch, var(--card) 80%, transparent); }
+.dlg textarea:focus { outline: 0; border-color: var(--ember); box-shadow: 0 0 0 3px color-mix(in oklch, var(--ember) 30%, transparent); }
+.dlg .go { height: 2.9rem; width: 100%; }
+.dlg .danger { background: var(--destructive); color: #fff; }
+
+/* صفحة القائمة */
+.panel-back { z-index: 110; }
+.panel-head h2 { flex: 1; font-size: 1.4rem; }
+.back, .icon-btn { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 2.5rem; height: 2.5rem; border-radius: 9999px; color: var(--ink); background: var(--secondary); }
+.icon-btn { color: var(--muted-foreground); }
+.panel-head { align-items: center; }
+.notes { display: grid; gap: .75rem; }
+.note { display: grid; gap: .6rem; padding: 1rem 1.1rem; border-radius: 1rem; border: 1px solid color-mix(in oklch, var(--gold) 30%, var(--border)); background: color-mix(in oklch, var(--card) 85%, transparent); }
+.note p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 1.05rem; line-height: 2; color: var(--ink); }
+.note-tools { display: flex; gap: .5rem; justify-content: flex-start; }
+.note-tools .icon-btn { width: 2.2rem; height: 2.2rem; }
+.toast[hidden] { display: none; }
+
+/* الوضع الداكن: أزرار القوائم وزر «اختر» */
+html[data-theme="dark"] .drawer-item, html[data-theme="dark"] .pick { color: var(--ink); background: color-mix(in oklch, var(--card) 86%, var(--gold) 6%); border-color: color-mix(in oklch, var(--gold) 28%, var(--border)); }
+html[data-theme="dark"] .drawer-item:hover, html[data-theme="dark"] .pick[data-set="1"] { background: color-mix(in oklch, var(--card) 75%, var(--gold) 14%); }
+html[data-theme="dark"] .back, html[data-theme="dark"] .icon-btn { background: var(--secondary); }
+html[data-theme="dark"] .note { background: color-mix(in oklch, var(--card) 90%, transparent); }
+
+.cat-btn .cnt{margin-inline-start:auto;margin-inline-end:.6rem;min-width:1.9rem;height:1.9rem;padding:0 .5rem;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:.95rem;font-weight:700;font-family:Arial,sans-serif;background:rgba(201,162,74,.18);color:#a8842f;direction:ltr}
+[data-theme="dark"] .cat-btn .cnt{background:rgba(201,162,74,.22);color:#e3c27a}

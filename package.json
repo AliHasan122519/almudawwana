@@ -1,0 +1,17 @@
+{
+  "name": "almudawwana",
+  "private": true,
+  "version": "1.0.0",
+  "description": "المدونة — تدوين المعلومات وتصنيفها تلقائياً",
+  "scripts": {
+    "sync": "cap sync android",
+    "test": "node classify.test.cjs && node tests/ui.test.cjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.1",
+    "@capacitor/core": "^6.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.1"
+  }
+}
