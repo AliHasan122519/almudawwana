@@ -42,8 +42,9 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
       - name: Native file helper tests (zip safety, sha256)
-        working-directory: android
         run: |
+          npx cap sync android
+          cd android
           chmod +x gradlew
           ./gradlew testDebugUnitTest --no-daemon
 
