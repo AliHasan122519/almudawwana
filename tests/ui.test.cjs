@@ -81,7 +81,7 @@ let ok = 0, bad = 0; const check = (name, cond) => { console.log((cond ? 'OK   '
   check('اقتراحات أسماء في الإعدادات', (await p.$$('.dlg .sugg-chip')).length === 4);
   const firstSugg = await p.textContent('.dlg .sugg-chip'); await p.click('.dlg .sugg-chip:nth-of-type(2)');
   await p.click('.dlg .theme-chip:nth-child(2)'); await p.click('.dlg .go'); await p.waitForFunction(() => document.querySelector('.book-veil').hidden, null, { timeout: 20000 }); await p.waitForTimeout(400);
-  check('الاسم والتصميم يُطبَّقان', await p.evaluate(() => { const t = document.querySelector('.cover-title').textContent; return t.length > 8 && getComputedStyle(document.documentElement).getPropertyValue('--bk-accent').trim() === '#0f5a3f'; }));
+  check('الاسم والتصميم يُطبَّقان', await p.evaluate(() => { const t = document.querySelector('.cover-title').textContent; return t.length > 8 && getComputedStyle(document.documentElement).getPropertyValue('--bk-accent').trim() === '#1d4d3b'; }));
   await p.goBack(); await p.waitForTimeout(300);
   check('إغلاق الكتاب ينظّف الصفحة', (await p.$$('.pagedjs_page')).length === 0);
   // مدوّنات متعددة: لكل مدوّنة قوائمها وكتابها
@@ -102,6 +102,17 @@ let ok = 0, bad = 0; const check = (name, cond) => { console.log((cond ? 'OK   '
   await p.locator('.dlg').last().locator('.drawer-item').click(); await p.waitForTimeout(250);
   check('الإلغاء لا يحذف المدوّنة', (await p.$$('.blog-row')).length === 2);
   await p.goBack().catch(() => {}); await p.waitForTimeout(200);
+  // مكتبتي: جميع الكتب
+  await p.click('#library'); await p.waitForTimeout(300);
+  const cards = await p.$$eval('.lib-card', (a) => a.map((x) => ({ name: x.querySelector('.lib-name').textContent, title: x.querySelector('.lt').textContent, cur: x.getAttribute('aria-current') })));
+  check('المكتبة تعرض كتاب كل مدوّنة', cards.length === 2 && cards[0].name === 'مدونتي' && cards[1].name === 'تعبير الرؤى' && cards.every((c) => c.title.length > 6) && cards[0].cur === 'true');
+  await p.screenshot({ path: path.resolve(__dirname, '../shots/library.png') });
+  await p.click('.lib-card:nth-child(2)'); await p.waitForFunction(() => document.querySelectorAll('.book-host .pagedjs_page').length > 4, null, { timeout: 20000 }); await p.waitForTimeout(300);
+  check('الضغط على كتاب يفتحه ويبدّل المدوّنة', (await p.textContent('#blog-name')) === 'تعبير الرؤى' && (await p.evaluate(() => document.querySelector('.cover-title').textContent)) === cards[1].title);
+  await p.goBack(); await p.waitForTimeout(300);
+  check('الرجوع من الكتاب إلى المكتبة', (await p.$$('.lib-back')).length === 1 && (await p.$$('.book-back')).length === 0);
+  await p.goBack(); await p.waitForTimeout(300);
+  await p.click('#blog'); await p.waitForTimeout(150); await p.click('.blog-row:first-of-type .blog-pick'); await p.waitForTimeout(250);
   // قائمة جديدة
   await p.click('#add-cat'); await p.fill('.dlg input', 'تجويد'); await p.press('.dlg input', 'Enter'); await p.waitForTimeout(250);
   check('قائمة جديدة', (await names()).includes('تجويد') && (await p.$$('.dlg')).length === 0);

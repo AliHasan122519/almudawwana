@@ -465,8 +465,37 @@
     document.body.classList.add('bk-open'); pushLayer(back); build();
   }
   $('book').addEventListener('click', openBook);
+
+  /* ---------- مكتبتي: جميع الكتب (كتاب لكل مدوّنة) ---------- */
+  SVG.shelf = '<path d="M4 20V5M9 20V5M4 5h5M4 17h5"/><path d="m13 20 3-14.5 4.6 1L17.6 21Z"/>';
+  function openLibrary() {
+    var BC = window.BookCore; if (!BC || !BS) return;
+    var back = el('div', 'lib-back'), bar = el('div', 'book-bar'), grid = el('div', 'lib-grid');
+    var bk = btn('back', 'رجوع', 'back'); bk.addEventListener('click', function () { closeTop(); });
+    var n = store.blogs.length;
+    bar.appendChild(bk); bar.appendChild(el('span', 'book-ttl', 'مكتبتي · ' + String(n).replace(/[0-9]/g, function (c) { return '٠١٢٣٤٥٦٧٨٩'.charAt(c); }) + (n === 1 ? ' كتاب' : n === 2 ? ' كتابان' : n <= 10 ? ' كتب' : ' كتابًا')));
+    store.blogs.forEach(function (b) {
+      var model = BC.collect(b.state), has = model.entries.length > 0, v = BS.theme(b.book.theme).v;
+      var title = has ? (b.book.title || BC.suggestTitles(model, b.name, b.book.seed)[0].title) : 'لا كتاب بعد';
+      var card = el('button', 'lib-card'); card.type = 'button'; if (b === blog) card.setAttribute('aria-current', 'true');
+      var cover = el('div', 'lib-cover' + (has ? '' : ' empty')); cover.style.setProperty('--cl', v.cloth); cover.style.setProperty('--st', v.stamp);
+      var lt = el('div', 'lt', title); lt.style.fontFamily = v.coverfont + ', serif'; cover.appendChild(lt);
+      cover.appendChild(el('div', 'la', b.book.author || ''));
+      card.appendChild(cover); card.appendChild(el('span', 'lib-name', b.name));
+      card.appendChild(el('span', 'lib-meta', has ? BC.countText(model.entries.length, BC.GENERIC) + ' · ' + BC.countText(model.chapters.length, { noun: 'بابًا', one: 'باب واحد', du: 'بابان', pl: 'أبواب' }) : 'دوّن معلومة ليتكوّن كتابها'));
+      card.setAttribute('aria-label', b.name + ': ' + title);
+      card.addEventListener('click', function () {
+        if (b !== blog) switchBlog(b.id);
+        if (has) openBook(); else { closeTop(); toast('دوّن معلومة في «' + b.name + '» ليتكوّن كتابها'); }
+      });
+      grid.appendChild(card);
+    });
+    back.appendChild(bar); back.appendChild(grid); pushLayer(back);
+  }
+  $('library').addEventListener('click', openLibrary);
+
   window.__paintBook = paintBookBtn; paintBookBtn(); paintBlog();
-  function paintBookBtn() { var n = state.notes.length; $('book-sub').textContent = n ? 'كل ما دوّنته (' + n + ') في كتاب مرتّب' : 'يتكوّن من معلوماتك بعد أن تدوّن'; }
+  function paintBookBtn() { var n = state.notes.length; var k = store.blogs.length; $('lib-sub').textContent = k === 1 ? 'كتابي الوحيد' : k + ' كتب'; $('book-sub').textContent = n ? 'كل ما دوّنته (' + n + ') في كتاب مرتّب' : 'يتكوّن من معلوماتك بعد أن تدوّن'; }
 
   /* ---------- الوضع الداكن/الفاتح ---------- */
   var root = document.documentElement, sun = $('ic-sun'), moon = $('ic-moon');

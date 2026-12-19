@@ -6,24 +6,32 @@
   var K = root.BookCore || (typeof require !== 'undefined' ? require('./book-core.js') : null);
   var O = K.ORN;
 
+  /* ألوان رسمية هادئة كالتي في الكتب العالمية: عنّابي، أخضر زجاجي، كحلي، جلد بنّي؛ مع ذهب عتيق وورق دافئ وحبر فحمي.
+     لا ألوان فاقعة ولا برتقالي: العناوين بدرجات داكنة مكتومة. */
   var THEMES = {
     amiriyya: {
-      name: 'الطبعة الأميرية', sw: ['#f5ecd6', '#9b1c12', '#6b1a14'], note: 'حبر أسود وأحمر على ورق عتيق، غلاف عنّابي',
-      v: { page: '#f5ecd6', ink: '#1d1712', mute: '#6d5a44', accent: '#9b1c12', gold: '#a8812f', rule: '#cdb78a', cloth: '#5e1812', stamp: '#e3c27a', frame: 'thickthin',
+      name: 'الطبعة العنّابية', sw: ['#f4efe3', '#6e1a2c', '#4a1220'], note: 'عنّابي داكن وذهب عتيق، كالطبعات الرسمية',
+      v: { page: '#f4efe3', ink: '#1b1714', mute: '#6a5f52', accent: '#6e1a2c', gold: '#9a7b3f', rule: '#cfc3a6', cloth: '#4a1220', stamp: '#d6b66b', frame: 'thickthin',
         body: '"Amiri"', head: '"Amiri"', titlefont: '"Aref Ruqaa Ink"', sub: '"Gulzar"', kufi: '"Reem Kufi"', coverfont: '"Katibeh"', chapfont: '"Aref Ruqaa Ink"', num: '"Amiri"', marg: '"Noto Naskh Arabic"',
         titlesize: '46pt', chapsize: '48pt', headw: '700', bodysize: '12.7pt', substyle: 'normal' }
     },
     khadra: {
-      name: 'الطبعة الخضراء', sw: ['#f7f2e3', '#0f5a3f', '#0d3b2c'], note: 'أخضر وذهبي، خط ميرزا وشهرزاد',
-      v: { page: '#f7f2e3', ink: '#14201b', mute: '#5d6e66', accent: '#0f5a3f', gold: '#b08f3a', rule: '#d0c6a2', cloth: '#0b3326', stamp: '#e0c67f', frame: 'double',
+      name: 'الطبعة الخضراء', sw: ['#f4f1e6', '#1d4d3b', '#17372b'], note: 'أخضر زجاجي وذهبي، خط ميرزا وشهرزاد',
+      v: { page: '#f4f1e6', ink: '#16201c', mute: '#5f6b64', accent: '#1d4d3b', gold: '#9a7b3f', rule: '#cdc7ac', cloth: '#17372b', stamp: '#d6b66b', frame: 'double',
         body: '"Scheherazade New"', head: '"Mirza"', titlefont: '"Mirza"', sub: '"Amiri"', kufi: '"Reem Kufi"', coverfont: '"Aref Ruqaa Ink"', chapfont: '"Aref Ruqaa Ink"', num: '"Amiri"', marg: '"Noto Naskh Arabic"',
         titlesize: '42pt', chapsize: '46pt', headw: '700', bodysize: '13pt', substyle: 'italic' }
     },
     nilia: {
-      name: 'الطبعة النيلية', sw: ['#f3f1e8', '#263f86', '#14213f'], note: 'نيلي وفضي، خط الرقعة ونسخ',
-      v: { page: '#f3f1e8', ink: '#151b30', mute: '#5c6682', accent: '#263f86', gold: '#a08545', rule: '#cdc7b0', cloth: '#101a38', stamp: '#e4d29a', frame: 'single',
+      name: 'الطبعة الكحلية', sw: ['#f2f0e8', '#1c3566', '#14213d'], note: 'كحلي ملكي وفضي ذهبي، خط الرقعة ونسخ',
+      v: { page: '#f2f0e8', ink: '#14192b', mute: '#5b6276', accent: '#1c3566', gold: '#9a8048', rule: '#cac6b4', cloth: '#14213d', stamp: '#d8c48e', frame: 'single',
         body: '"Noto Naskh Arabic"', head: '"Aref Ruqaa"', titlefont: '"Rakkas"', sub: '"Mirza"', kufi: '"Reem Kufi"', coverfont: '"Rakkas"', chapfont: '"Rakkas"', num: '"Amiri"', marg: '"Noto Naskh Arabic"',
         titlesize: '38pt', chapsize: '44pt', headw: '700', bodysize: '12.3pt', substyle: 'normal' }
+    },
+    jildiyya: {
+      name: 'الطبعة الجلدية', sw: ['#f3ede0', '#4a2f1d', '#3a2618'], note: 'جلد بنّي وذهب، حبر فحمي وعناوين بنّية',
+      v: { page: '#f3ede0', ink: '#1a1612', mute: '#6a5a4a', accent: '#4a2f1d', gold: '#8f6f3a', rule: '#cdbf9f', cloth: '#3a2618', stamp: '#cfae6a', frame: 'thickthin',
+        body: '"Amiri"', head: '"Aref Ruqaa"', titlefont: '"Aref Ruqaa Ink"', sub: '"Gulzar"', kufi: '"Reem Kufi"', coverfont: '"Aref Ruqaa Ink"', chapfont: '"Aref Ruqaa Ink"', num: '"Amiri"', marg: '"Noto Naskh Arabic"',
+        titlesize: '40pt', chapsize: '46pt', headw: '700', bodysize: '12.7pt', substyle: 'normal' }
     }
   };
   var DEFAULT_THEME = 'amiriyya';
@@ -181,6 +189,14 @@
       '.idx-letter { margin: 2mm 0 .5mm; break-after: avoid; border-bottom: .6pt solid var(--bk-gold); } .idx-letter span { font: 700 14pt/1.7 var(--bk-head); color: var(--bk-accent); }',
       '.idx-term { display: flex; align-items: baseline; gap: 1.4mm; font: 400 11pt/1.8 var(--bk-body); } .idx-term b { font-weight: 700; } .idx-term .idx-dots { flex: 1; border-bottom: 1pt dotted var(--bk-ink); transform: translateY(-.9mm); opacity: .5; }',
       '.idx-term i { font: 400 9.5pt var(--bk-marg); font-style: normal; color: var(--bk-accent); max-width: 52%; text-align: end; }',
+
+
+      /* روابط الفهارس: تظهر كروابط (تحتها خط منقّط) وتعمل داخل ملف PDF نفسه */
+      '.idx-term a.il, .idx-term a.nl { color: var(--bk-accent); text-decoration: underline dotted; text-underline-offset: 1.2mm; }',
+      '.idx-term a.il b { color: var(--bk-ink); }',
+      '.pagedjs_page a.to-toc { display: block; margin-top: 7mm; text-align: center; font: 700 10.5pt var(--bk-head); color: var(--bk-accent); text-decoration: underline dotted; text-underline-offset: 1.2mm; }',
+      '.back-matter a.to-toc { margin: 0 0 1mm; }',
+      '.tp-foot a.to-toc { margin-top: 5mm; font-size: 10pt; }',
 
       /* ما يُرى على الشاشة قبل الطباعة */
       '.pagedjs_pages { display: flex; flex-direction: column; align-items: center; gap: 8mm; padding: 4mm 0; }',

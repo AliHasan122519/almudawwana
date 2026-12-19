@@ -90,7 +90,7 @@
       var ch = { id: 'ch' + no, no: no, cat: cat, name: cat.name, noun: kind.noun, sub: kind.sub, groups: [], count: ns.length };
       TOPIC_ORDER.forEach(function (t) {
         if (!by[t]) return;
-        var g = { id: ch.id + '-g' + (ch.groups.length + 1), topic: t, name: TOPIC_NAME[t], entries: [] };
+        var g = { id: ch.id + '-g' + (ch.groups.length + 1), topic: t, name: TOPIC_NAME[t], entries: [] }; g.chapter = ch;
         by[t].forEach(function (note) {
           n++;
           var full = (note.head ? note.head + ' ' : '') + note.text;
@@ -156,20 +156,22 @@
   }
   function buildTopics(chapters) {
     var by = {};
-    chapters.forEach(function (ch) { ch.groups.forEach(function (g) { if (g.topic === 'other') return; (by[g.topic] = by[g.topic] || []).push.apply(by[g.topic], g.entries.map(function (e) { return e.no; })); }); });
-    return TOPIC_ORDER.filter(function (t) { return by[t]; }).map(function (t) { return { name: TOPIC_NAME[t], nums: by[t].sort(function (a, b) { return a - b; }) }; });
+    var first = {};
+    chapters.forEach(function (ch) { ch.groups.forEach(function (g) { if (g.topic === 'other') return; if (!first[g.topic]) first[g.topic] = g.id; (by[g.topic] = by[g.topic] || []).push.apply(by[g.topic], g.entries.map(function (e) { return e.no; })); }); });
+    Object.keys(first).forEach(function (t) { var g = null; chapters.forEach(function (ch) { ch.groups.forEach(function (x) { if (x.id === first[t]) g = x; }); }); if (g && g.chapter.groups.length < 2) first[t] = g.chapter.id; });
+    return TOPIC_ORDER.filter(function (t) { return by[t]; }).map(function (t) { return { name: TOPIC_NAME[t], gid: first[t], nums: by[t].sort(function (a, b) { return a - b; }) }; });
   }
 
   /* ---------- نص المادة ---------- */
   function inline(s) {
     return digits(esc(s)).replace(/([\uFD3E\uFD3F])([^\uFD3E\uFD3F]{1,400})([\uFD3E\uFD3F])/g, '<span class="v">$1$2$3</span>').replace(/\u00AB([^\u00BB]{1,400})\u00BB/g, '<span class="q">\u00AB$1\u00BB</span>');
   }
-  function bodyHTML(text, fnText, numHTML) {
+  function bodyHTML(text, fnText, numHTML, idAttr) {
     var lines = String(text || '').split('\n'), html = '', lead = null;
     lines.forEach(function (ln, i) {
       var m = /^(\s*(?:\(?([0-9\u0660-\u0669]{1,3})\s*([.)\-\u2013\u2014])|([\u2022\u25AA\u25CF\u25E6*])|(-)(?=\s))\s*)(.*)$/.exec(ln);
       var last = i === lines.length - 1, fn = last && fnText ? '<span class="fn">' + esc(fnText) + '</span>' : '';
-      if (!m) { lead = null; html += '<p>' + (i === 0 && numHTML ? numHTML : '') + inline(ln.trim()) + fn + '</p>'; return; }
+      if (!m) { lead = null; html += '<p' + (i === 0 && idAttr ? idAttr : '') + '>' + (i === 0 && numHTML ? numHTML : '') + inline(ln.trim()) + fn + '</p>'; return; }
       var mark = digits(m[2] ? m[2] + m[3] : (m[4] || m[5])), kind = m[3] || m[4] || m[5], txt = m[6].trim(), sub = lead && lead !== kind;
       if (/[:\uFF1A]\s*$/.test(txt)) lead = kind; else if (lead === kind) lead = null;
       html += '<p class="li' + (sub ? ' sub' : '') + (/[:\uFF1A]\s*$/.test(txt) ? ' lead' : '') + '"><span class="m">' + esc(mark) + '</span><span class="t">' + inline(txt) + fn + '</span></p>';
@@ -182,6 +184,8 @@
     if (s.length > 230) s = s.slice(0, 230).replace(/\s+\S*$/, '') + '…';
     return 'في الأصل: ' + s;
   }
+  function nl(n) { return '<a class="nl" href="#e' + n + '">' + digits(n) + '</a>'; }
+  function nlist(a) { return a.map(nl).join('، '); }
   function refLabel(e) { return kindOf(e.chapter.cat).noun + ' ' + digits(e.no); }
 
   /* ---------- الأسماء البليغة ----------
@@ -276,7 +280,7 @@
     // صفحة العنوان
     h.push('<section class="titlepage" id="titlepage"><div class="frame">' + corners() + '</div><div class="tp-in"><p class="tp-bsm">' + BSM + '</p>'
       + '<div class="tp-mid"><h1 class="tp-title">' + esc(title) + '</h1>' + RULE + (sub ? '<p class="tp-sub">' + esc(sub) + '</p>' : '') + '</div>'
-      + '<div class="tp-foot">' + (author ? '<p class="tp-by"><span>جمع وترتيب</span><b>' + esc(author) + '</b></p>' : '') + '<p class="tp-ed">الطبعة الأولى</p><p class="tp-date">' + esc(date) + '</p></div></div></section>');
+      + '<div class="tp-foot">' + (author ? '<p class="tp-by"><span>جمع وترتيب</span><b>' + esc(author) + '</b></p>' : '') + '<p class="tp-ed">الطبعة الأولى</p><p class="tp-date">' + esc(date) + '</p><a class="to-toc" href="#toc">فهرس الموضوعات</a></div></div></section>');
 
     // الاستهلال
     h.push('<section class="epigraph" id="epigraph"><div class="ep-mid"><div class="rule"></div><p class="ep-verse">\uFD3E وَقُل رَّبِّ زِدْنِي عِلْمًا \uFD3F</p><p class="ep-ref">سورة طه، الآية ' + digits(114) + '</p><div class="rule"></div></div></section>');
@@ -289,7 +293,7 @@
     items.push('رُقِّمت المواد ترقيمًا متسلسلًا في الكتاب كله، وتُشير الإحالات والفهارس إلى هذه الأرقام.');
     if (anyRaw) items.push('ما كُتب مختصرًا وأُكمل معناه بكلمات يسيرة لا تُنشئ معنًى جديدًا، نُبِّه على أصله في الهامش بقولنا «في الأصل».');
     if (model.index.length) items.push('أُلحق بالكتاب فهرسٌ للكلمات الدالة يُرجَع منه إلى المواد المتقاربة.');
-    h.push('<section class="front preface" id="preface"><h2 class="front-h">تقديم</h2>' + RULE
+    h.push('<section class="front preface"><h2 class="front-h" id="preface">تقديم</h2>' + RULE
       + '<p class="pre-first">الحمد لله، والصلاة والسلام على رسول الله، وبعد:</p>'
       + '<p>فهذا كتابٌ جُمعت فيه المعلومات التي دُوِّنت وتُعوهدت بالتقييد، ثم رُتِّبت ترتيبًا يُيسِّر الرجوع إليها متى احتيج إليها. وقد بلغت مواده ' + countText(st.entries, GENERIC) + ' في ' + countText(st.chapters, BAB) + '، تضمّ نحو ' + digits(st.words) + ' كلمة'
       + (from ? '، دُوِّنت في المدة من ' + esc(from) + (to && to !== from ? ' إلى ' + esc(to) : '') : '') + '.</p>'
@@ -305,22 +309,23 @@
     });
     if (model.index.length || model.topics.length) toc.push('<li class="t0"><a href="#idx"><span class="tt">فهرس الكلمات الدالة</span><span class="dots"></span></a></li>');
     toc.push('<li class="t0"><a href="#colophon"><span class="tt">خاتمة الكتاب</span><span class="dots"></span></a></li>');
-    h.push('<nav class="front toc" id="toc"><h2 class="front-h">فهرس الموضوعات</h2>' + RULE + '<ol>' + toc.join('') + '</ol></nav>');
+    h.push('<nav class="front toc"><h2 class="front-h" id="toc">فهرس الموضوعات</h2>' + RULE + '<ol>' + toc.join('') + '</ol></nav>');
 
     // الأبواب
     model.chapters.forEach(function (ch, ci) {
-      var s = '<section class="chapter" id="' + ch.id + '"><div class="chap-open"><div class="frame">' + corners() + '</div><div class="chap-in">'
+      var s = '<section class="chapter"><div class="chap-open" id="' + ch.id + '"><div class="frame">' + corners() + '</div><div class="chap-in">'
         + '<p class="chap-no">الباب ' + ordinal(ch.no) + '</p><div class="cart"><h2 class="chap-title">' + esc(ch.name) + '</h2></div>'
-        + '<p class="chap-sub">' + esc(ch.sub) + '</p><p class="chap-count">' + countText(ch.count, kindOf(ch.cat)) + '</p></div></div><div class="chap-body">';
+        + '<p class="chap-sub">' + esc(ch.sub) + '</p><p class="chap-count">' + countText(ch.count, kindOf(ch.cat)) + '</p><a class="to-toc" href="#toc">الرجوع إلى الفهرس</a></div></div><div class="chap-body">';
       ch.groups.forEach(function (g) {
-        s += '<div class="grp" id="' + g.id + '">';
-        if (ch.groups.length > 1) s += '<h3 class="fasl"><span class="fk">فصل في</span> <span class="fn-t">' + esc(g.name) + '</span></h3>';
+        s += '<div class="grp">';
+        if (ch.groups.length > 1) s += '<h3 class="fasl" id="' + g.id + '"><span class="fk">فصل في</span> <span class="fn-t">' + esc(g.name) + '</span></h3>';
         g.entries.forEach(function (e, gi) {
           var num = '<span class="en">' + digits(e.no) + '</span> ';
           var firstList = /^\s*(?:\(?[0-9\u0660-\u0669]{1,3}\s*[.)\-\u2013\u2014]|[\u2022\u25AA\u25CF\u25E6*]|-\s)/.test(e.text);
-          var body = bodyHTML(e.text, footnoteText(e), (!e.head && !firstList) ? num : '');
-          s += '<article class="entry" id="' + e.id + '">'
-            + (e.head ? '<h4 class="etitle">' + num + esc(e.head) + '</h4>' : (firstList ? '<p class="enl">' + num + '</p>' : ''))
+          var idA = ' id="' + e.id + '"';
+          var body = bodyHTML(e.text, footnoteText(e), (!e.head && !firstList) ? num : '', (!e.head && !firstList) ? idA : '');
+          s += '<article class="entry">'
+            + (e.head ? '<h4 class="etitle"' + idA + '>' + num + esc(e.head) + '</h4>' : (firstList ? '<p class="enl"' + idA + '>' + num + '</p>' : ''))
             + '<div class="ebody">' + body + '</div>'
             + (e.refs && e.refs.length ? '<p class="xref"><span>انظر أيضًا:</span> ' + e.refs.map(function (r) { return '<a href="#' + r.id + '">' + esc(refLabel(r)) + '</a>'; }).join('، ') + '</p>' : '')
             + (e.ts ? '<p class="meta">دُوِّنت في ' + esc(hijri(e.ts)) + '</p>' : '') + '</article>'
@@ -333,15 +338,15 @@
 
     // الفهارس
     if (model.index.length || model.topics.length) {
-      var ix = '<section class="back-matter index" id="idx"><h2 class="front-h">فهرس الكلمات الدالة</h2>' + RULE
-        + '<p class="idx-note">الأرقام المذكورة هي أرقام المواد لا أرقام الصفحات.</p>';
+      var ix = '<section class="back-matter index"><h2 class="front-h" id="idx">فهرس الكلمات الدالة</h2>' + RULE
+        + '<a class="to-toc" href="#toc">الرجوع إلى الفهرس</a><p class="idx-note">الأرقام المذكورة هي أرقام المواد لا الصفحات، وكل اسم أو رقم رابطٌ ينقلك إلى موضعه.</p>';
       if (model.topics.length) {
-        ix += '<h3 class="idx-sub">الموضوعات</h3>' + model.topics.map(function (t) { return '<p class="idx-term"><b>' + esc(t.name) + '</b><span class="idx-dots"></span><i>' + t.nums.map(digits).join('، ') + '</i></p>'; }).join('');
+        ix += '<h3 class="idx-sub">الموضوعات</h3>' + model.topics.map(function (t) { return '<p class="idx-term"><a class="il" href="#' + t.gid + '"><b>' + esc(t.name) + '</b></a><span class="idx-dots"></span><i>' + nlist(t.nums.slice(0, 14)) + '</i></p>'; }).join('');
       }
       if (model.index.length) {
         ix += '<h3 class="idx-sub">الكلمات</h3><div class="idx-cols">' + model.index.map(function (g) {
           return '<div class="idx-group"><div class="idx-letter"><span>' + (g.letter === 'ا' ? 'أ' : g.letter) + '</span></div>' + g.terms.map(function (t) {
-            return '<p class="idx-term"><b>' + esc(t.term) + '</b><span class="idx-dots"></span><i>' + t.nums.slice(0, 14).map(digits).join('، ') + '</i></p>';
+            return '<p class="idx-term"><a class="il" href="#e' + t.nums[0] + '"><b>' + esc(t.term) + '</b></a><span class="idx-dots"></span><i>' + nlist(t.nums.slice(0, 14)) + '</i></p>';
           }).join('') + '</div>';
         }).join('') + '</div>';
       }
@@ -349,7 +354,7 @@
     }
 
     // الخاتمة على عادة المخطوطات: «وكان الفراغ من …»
-    h.push('<section class="colophon" id="colophon"><div class="frame">' + corners() + '</div><div class="col-mid"><p class="col-t">تمّ الكتاب</p>' + RULE
+    h.push('<section class="colophon"><div class="frame">' + corners() + '</div><div class="col-mid"><p class="col-t" id="colophon">تمّ الكتاب</p>' + RULE
       + '<p class="col-b">تمّ بحمد الله وعونه وتوفيقه جمعُ هذا الكتاب وترتيبه، وكان الفراغ منه في ' + esc(date) + '، وعدّةُ ما فيه ' + countText(st.entries, GENERIC) + ' في ' + countText(st.chapters, BAB) + '.</p>'
       + '<p class="col-b">والحمد لله الذي بنعمته تتمّ الصالحات، وصلّى الله على نبيّنا محمد وعلى آله وصحبه وسلّم تسليمًا كثيرًا.</p>'
       + '<p class="col-f">نُضِّد بخطوط عربية حرّة (الأميري، الرقعة، الكوفي وغيرها) وأُخرج بأداة Paged.js المفتوحة المصدر.</p></div></section>');

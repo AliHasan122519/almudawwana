@@ -17,7 +17,11 @@ T('نموذج فارغ بلا أبواب', empty.chapters.length === 0 && empty.
 
 const html = K.render(m, { title: 'عنوان تجريبي', author: 'فلان' });
 T('كل المواد في الكتاب', (html.match(/class="entry"/g) || []).length === 14);
-T('غلاف وصفحة عنوان وتقديم وفهرس وخاتمة', ['id="cover"', 'id="titlepage"', 'id="preface"', 'id="toc"', 'id="colophon"', 'id="backcover"'].every(x => html.includes(x)));
+T('لكل مادة هدف رابط واحد على أول عنصر فيها', m.entries.every(e => (html.match(new RegExp(' id="' + e.id + '"', 'g')) || []).length === 1));
+const allHrefs = Array.from(html.matchAll(/href="#([^"]+)"/g)).map(x => x[1]);
+const allIds = new Set(Array.from(html.matchAll(/ id="([^"]+)"/g)).map(x => x[1]));
+T('كل رابط داخلي له هدف موجود', allHrefs.length > 30 && allHrefs.every(h => allIds.has(h)), allHrefs.filter(h => !allIds.has(h)).join());
+T('غلاف وصفحة عنوان وتقديم وفهرس وخاتمة', ['id="cover"', 'id="titlepage"', 'id="preface"', 'id="toc"', 'id="colophon"', 'id="backcover"', 'id="idx"'].every(x => html.includes(x)));
 T('رابط فهرس لكل باب', m.chapters.every(c => html.includes('href="#' + c.id + '"')));
 T('عنوان الكتاب والمؤلف يظهران', html.includes('عنوان تجريبي') && html.includes('فلان'));
 const text = html.replace(/<[^>]+>/g, ' ');
@@ -50,8 +54,11 @@ const odd = K.suggestTitles(mk(['الحديقة جميلة', 'الورد يحت�
 T('مجال مجهول: اسم صحيح البنية', / في /.test(odd) && odd.length > 8, odd);
 
 // التصاميم
-T('ثلاث طبعات بألوان وخطوط', Object.keys(S.THEMES).length === 3 && Object.keys(S.THEMES).every(id => S.THEMES[id].v.accent && S.THEMES[id].v.body && S.THEMES[id].sw.length === 3));
-T('متغيرات وقواعد الطباعة', S.rootVars('khadra').includes('--bk-accent:#0f5a3f') && S.css().includes('@page body') && S.rootVars('غير موجود').includes('--bk-accent:#9b1c12'));
+T('أربع طبعات بألوان رسمية هادئة وخطوط', Object.keys(S.THEMES).length === 4 && Object.keys(S.THEMES).every(id => S.THEMES[id].v.accent && S.THEMES[id].v.body && S.THEMES[id].sw.length === 3));
+T('متغيرات وقواعد الطباعة', S.rootVars('khadra').includes('--bk-accent:#1d4d3b') && S.css().includes('@page body') && S.rootVars('غير موجود').includes('--bk-accent:#6e1a2c'));
 
+function hsl(h) { const n = parseInt(h.slice(1), 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn; return { l, s: d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1)) }; }
+T('ألوان العناوين والغلاف داكنة هادئة لا فاقعة', Object.values(S.THEMES).every(th => ['accent', 'cloth', 'ink'].every(k => { const x = hsl(th.v[k]); return x.l < 0.34 && x.s < 0.62; })), JSON.stringify(Object.keys(S.THEMES).map(id => ['accent', 'cloth'].map(k => hsl(S.THEMES[id].v[k])))));
+T('ورق فاتح دافئ بلا تشبّع', Object.values(S.THEMES).every(th => { const x = hsl(th.v.page); return x.l > 0.88 && x.s < 0.5; }));
 console.log(ok + ' نجح، ' + bad + ' فشل');
 process.exit(bad ? 1 : 0);
