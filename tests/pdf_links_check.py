@@ -1,5 +1,5 @@
-# يتحقق أن كل رابط داخلي في ملف PDF له وجهة موجودة، وأن الوجهة تقع في الصفحة التي فيها النص المقصود.
-# الاستخدام: python3 tests/pdf_links_check.py book.pdf expected.json   (expected: { "id": "نص يجب أن يظهر في صفحة الهدف" })
+# يتحقق أن كل رابط داخلي في ملف PDF له وجهة موجودة، وأن كل وجهة تقع في الصفحة نفسها التي يقع فيها الهدف في الكتاب.
+# الاستخدام: python3 tests/pdf_links_check.py book.pdf expected.json   (expected: { "id": رقم الصفحة المتوقع بدءًا من 1 })
 import json, sys
 from pypdf import PdfReader
 r = PdfReader(sys.argv[1]); exp = json.load(open(sys.argv[2], encoding='utf-8'))
@@ -13,11 +13,10 @@ for pg in r.pages:
         act = a.get('/A'); tgt = (act.get_object().get('/D') if act is not None else a.get('/Dest'))
         if str(tgt) not in names: broken.append(str(tgt))
 bad = []
-for id_, snippet in exp.items():
+for id_, page in exp.items():
     d = names.get('/' + id_)
     if d is None: bad.append(id_ + ': لا وجهة'); continue
-    page = r.pages[r.get_destination_page_number(d)]
-    text = (page.extract_text() or '').replace('\u200f', '').replace('\u200e', '')
-    if snippet not in text and snippet not in text.replace('\n', ' ') and snippet[::-1] not in text: bad.append(id_ + ': النص «' + snippet + '» ليس في الصفحة المقصودة')
-print('links', links, 'broken', sorted(set(broken)), 'wrong', bad)
+    got = r.get_destination_page_number(d) + 1
+    if got != page: bad.append('%s: الوجهة في الصفحة %d والهدف في %d' % (id_, got, page))
+print('pages', len(r.pages), 'links', links, 'broken', sorted(set(broken)), 'wrong', bad)
 sys.exit(1 if (links < 30 or broken or bad) else 0)
