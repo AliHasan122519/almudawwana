@@ -308,6 +308,6 @@
   }
   function split(text, cats) { return parse(text, cats).map(function (x) { return x.text; }); }
 
-  var api = { norm: norm, parse: parse, split: split, classify: classify, learn: learn, topicScores: topicScores, topicOf: topicOf, DEFAULTS: DEFAULTS, template: template, TOPICS: TOPICS.map(function (t) { return { id: t.id, name: t.name }; }) };
+  var api = { norm: norm, stem: stem, keys: keys, parse: parse, split: split, classify: classify, learn: learn, topicScores: topicScores, topicOf: topicOf, DEFAULTS: DEFAULTS, template: template, TOPICS: TOPICS.map(function (t) { return { id: t.id, name: t.name }; }) };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Classify = api;
 })(typeof window !== 'undefined' ? window : globalThis);

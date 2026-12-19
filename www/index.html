@@ -7,6 +7,7 @@
   <title>المدونة</title>
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="app.css" />
+  <link rel="stylesheet" href="book-fonts.css" />
   <script>
     (function () { var t = null; try { t = localStorage.getItem('mdw-theme'); } catch (e) {}
       if (t !== 'dark' && t !== 'light') t = (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
@@ -37,6 +38,8 @@
     <div class="hero-in">
       <h1>المدونة</h1>
       <div class="ornament-divider"></div>
+      <button type="button" class="blog-chip" id="blog" aria-label="المدونات"><span id="blog-name">مدونتي</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     </div>
   </header>
 
@@ -55,6 +58,10 @@
         </button>
       </div>
     </form>
+    <button type="button" class="book-btn" id="book" aria-label="كتابي">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14Z"/><path d="M20 17v4H6.5A2.5 2.5 0 0 1 4 19.5M9 7h7M9 11h5"/></svg>
+      <span class="book-btn-t"><b>كتابي</b><small id="book-sub">كل ما دوّنته في كتاب مرتّب</small></span>
+    </button>
     <nav class="cats" id="cats" aria-label="القوائم"></nav>
   </section>
 
@@ -63,6 +70,10 @@
 </main>
 <script src="config.js"></script>
 <script src="classify.js"></script>
+<script src="book-core.js"></script>
+<script src="book-style.js"></script>
+<script src="vendor/paged.min.js"></script>
+<script src="book-view.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

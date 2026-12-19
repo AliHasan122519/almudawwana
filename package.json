@@ -5,7 +5,7 @@
   "description": "المدونة — تدوين المعلومات وتصنيفها تلقائياً",
   "scripts": {
     "sync": "cap sync android",
-    "test": "node classify.test.cjs && node tests/ui.test.cjs"
+    "test": "node classify.test.cjs && node book.test.cjs && node tests/ui.test.cjs"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.1",

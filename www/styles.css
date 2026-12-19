@@ -6,8 +6,6 @@
    ومزج الخطين في الكلمة الواحدة يشوّه الشكل ويُظهر العلامات بلون/هيئة مختلفة (لاحظه المستخدم). كل ما عداه Dubai Bold.
    ===================================================================================== */
 @font-face { font-family: "Dubai"; src: url("assets/Dubai-Bold.ttf") format("truetype"); font-style: normal; font-weight: 700; font-display: swap; }
-@font-face { font-family: "Quran Marks"; src: url("assets/QuranMarks.woff2") format("woff2"); font-style: normal; font-weight: 400; unicode-range: U+0620-064A, U+0651-065F, U+0670, U+0671, U+06D6-06ED, U+0640; font-display: swap; }   /* the Qur'anic mark U+065E (fatha with two dots) is not in Amiri Quran: a word that carries it is drawn with this font (Scheherazade New, SIL OFL; subset, see QuranMarks-OFL-LICENSE.txt) */
-@font-face { font-family: "Amiri Quran"; src: url("assets/AmiriQuran-Regular.woff2") format("woff2"); font-style: normal; font-weight: 400; font-display: swap; }
 :root {
   /* tokens of the original site */
   --radius: .75rem;

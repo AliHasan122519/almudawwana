@@ -27,6 +27,7 @@ jobs:
       - name: Tests (classifier + interface)
         run: |
           node classify.test.cjs
+          node book.test.cjs
           npm i -g playwright@1.49.1 >/dev/null
           playwright install --with-deps chromium >/dev/null
           NODE_PATH=$(npm root -g) node tests/ui.test.cjs

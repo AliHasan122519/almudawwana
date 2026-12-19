@@ -21,7 +21,7 @@
 .cat-btn svg { color: var(--muted-foreground); }
 
 /* القائمة المنبثقة */
-.dlg-back { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 1.25rem; background: rgba(2, 10, 8, .6); backdrop-filter: blur(2px); animation: fade .15s ease-out; }
+.dlg-back { position: fixed; inset: 0; z-index: 140; display: grid; place-items: center; padding: 1.25rem; background: rgba(2, 10, 8, .6); backdrop-filter: blur(2px); animation: fade .15s ease-out; }
 .dlg { width: min(22rem, 100%); max-height: 80vh; overflow-y: auto; display: grid; gap: .5rem; padding: 1rem; border-radius: 1.25rem; background: var(--background); color: var(--foreground); border: 1px solid color-mix(in oklch, var(--gold) 45%, var(--border)); box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .7); }
 .dlg .drawer-item { justify-content: center; text-align: center; }
 .dlg .drawer-item[aria-current="true"] { background: var(--primary); color: var(--primary-foreground); border-color: transparent; }
@@ -58,3 +58,45 @@ html[data-theme="dark"] .note { background: color-mix(in oklch, var(--card) 90%,
 
 .note-title { font-size: 1.12rem; line-height: 1.7; color: color-mix(in oklch, var(--gold) 70%, var(--ink)); }
 .note-orig { justify-self: start; padding: 0; font-size: .8rem; color: var(--muted-foreground); text-decoration: underline; background: none; }
+
+/* كتابي */
+.book-btn { display: flex; align-items: center; gap: .9rem; width: 100%; margin: 0 0 1.1rem; padding: .9rem 1.1rem; border-radius: 1.1rem; text-align: start; color: #f3e3b3; background: linear-gradient(135deg, #0b3b30, #145a48 60%, #0b3b30); border: 1px solid #c9a24a; box-shadow: 0 6px 18px -10px rgba(0, 0, 0, .6), inset 0 0 0 3px rgba(201, 162, 74, .18); }
+.book-btn svg { flex: none; color: #e3c27a; }
+.book-btn-t { display: grid; gap: .1rem; } .book-btn-t b { font-size: 1.2rem; } .book-btn-t small { font-size: .82rem; color: #cfe0d6; opacity: .9; }
+.book-btn:active { transform: scale(.985); }
+.book-back { position: fixed; inset: 0; z-index: 130; display: flex; flex-direction: column; background: #4a4a4a; }
+.book-bar { display: flex; align-items: center; gap: .45rem; padding: calc(env(safe-area-inset-top, 0px) + .5rem) .7rem .55rem; background: var(--background); border-bottom: 1px solid color-mix(in oklch, var(--gold) 40%, var(--border)); }
+.book-ttl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.05rem; color: var(--foreground); }
+.book-sp { display: none; }
+.book-pdf { display: inline-flex; align-items: center; gap: .35rem; height: 2.5rem; padding: 0 .9rem; border-radius: 9999px; font-size: .9rem; font-weight: 700; color: var(--primary-foreground); background: var(--primary); }
+.book-host { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; text-align: center; }
+.book-host .bk-out { display: inline-block; }
+.book-veil { position: absolute; inset: 0; z-index: 3; display: grid; place-content: center; justify-items: center; gap: 1rem; color: #fff; background: rgba(28, 28, 28, .92); font-size: 1.05rem; }
+.book-veil[hidden] { display: none; }
+.book-spin { width: 2.6rem; height: 2.6rem; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .25); border-top-color: #e3c27a; animation: bkspin 1s linear infinite; }
+@keyframes bkspin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .book-spin { animation-duration: 3s; } }
+.theme-chips { display: grid; gap: .5rem; }
+.theme-chip { display: flex; align-items: center; gap: .8rem; padding: .6rem .8rem; border-radius: .9rem; text-align: start; color: var(--foreground); border: 1px solid color-mix(in oklch, var(--gold) 30%, var(--border)); background: color-mix(in oklch, var(--card) 80%, transparent); }
+.theme-chip[aria-pressed="true"] { border-color: var(--ember); box-shadow: 0 0 0 2px color-mix(in oklch, var(--ember) 35%, transparent); }
+.theme-chip .sw { display: inline-flex; flex: none; } .theme-chip .sw i { width: 1.15rem; height: 2rem; } .theme-chip .sw i:first-child { border-radius: 0 .5rem .5rem 0; } .theme-chip .sw i:last-child { border-radius: .5rem 0 0 .5rem; }
+.theme-chip .tx { display: grid; } .theme-chip small { font-size: .78rem; color: var(--muted-foreground); }
+@media print {
+  body.bk-open main.page > *:not(#layer), body.bk-open #layer > *:not(.book-back), body.bk-open .toast, body.bk-open .book-bar, body.bk-open .book-veil { display: none !important; }
+  body.bk-open, body.bk-open html { background: none !important; }
+  body.bk-open .book-back { position: static; display: block; background: none; }
+  body.bk-open .book-host { overflow: visible; zoom: 1 !important; text-align: start; }
+}
+
+/* المدوّنات */
+.blog-chip { display: inline-flex; align-items: center; gap: .4rem; margin-top: .6rem; padding: .35rem .9rem; max-width: 80%; border-radius: 9999px; font-size: 1rem; color: var(--foreground); border: 1px solid color-mix(in oklch, var(--gold) 45%, var(--border)); background: color-mix(in oklch, var(--card) 85%, transparent); }
+.blog-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.blog-row { display: flex; align-items: center; gap: .4rem; } .blog-row .blog-pick { flex: 1; min-width: 0; justify-content: space-between; } .blog-row input { flex: 1; min-width: 0; } .blog-row .go { width: auto; padding: 0 1rem; }
+.blog-row .icon-btn[disabled] { opacity: .35; }
+.blog-pick .cnt { margin-inline-start: .6rem; }
+.blog-add { display: flex; gap: .4rem; margin-top: .4rem; } .blog-add input { flex: 1; min-width: 0; } .blog-add .go { width: auto; padding: 0 1.1rem; }
+.blog-pick .cnt { min-width: 1.7rem; height: 1.7rem; padding: 0 .45rem; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: .85rem; font-weight: 700; font-family: Arial, sans-serif; background: rgba(201, 162, 74, .22); color: #a8842f; }
+
+.sugg { display: grid; gap: .4rem; } .sugg-h { color: var(--muted-foreground); font-size: .8rem; }
+.sugg-chip { padding: .5rem .8rem; border-radius: .8rem; text-align: start; font-size: .95rem; color: var(--foreground); border: 1px dashed color-mix(in oklch, var(--gold) 45%, var(--border)); background: color-mix(in oklch, var(--card) 70%, transparent); }
+.sugg-chip:active { background: color-mix(in oklch, var(--gold) 18%, var(--card)); }

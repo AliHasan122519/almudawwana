@@ -1,0 +1,23 @@
+/* خطوط الكتاب: كلها مفتوحة الرخصة (SIL OFL 1.1) وتعمل دون إنترنت. font-display: block كي لا يُرقَّم الكتاب بخط بديل */
+@font-face { font-family: "Amiri"; font-weight: 400; font-style: normal; font-display: block; src: url("assets/fonts/amiri-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Amiri"; font-weight: 700; font-style: normal; font-display: block; src: url("assets/fonts/amiri-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Amiri"; font-weight: 400; font-style: italic; font-display: block; src: url("assets/fonts/amiri-400-italic.woff2") format("woff2"); }
+@font-face { font-family: "Amiri Quran"; font-weight: 400; font-style: normal; font-display: block; src: url("assets/fonts/amiri-quran-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Aref Ruqaa"; font-weight: 400; font-style: normal; font-display: block; src: url("assets/fonts/aref-ruqaa-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Aref Ruqaa"; font-weight: 700; font-style: normal; font-display: block; src: url("assets/fonts/aref-ruqaa-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Aref Ruqaa Ink"; font-weight: 700; font-style: normal; font-display: block; src: url("assets/fonts/aref-ruqaa-ink-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Katibeh"; font-weight: 400; font-style: normal; font-display: block; src: url("assets/fonts/katibeh-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Gulzar"; font-weight: 400; font-style: normal; font-display: block; src: url("assets/fonts/gulzar-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Reem Kufi"; font-weight: 400; font-style: normal; font-display: block; src: url("assets/fonts/reem-kufi-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Reem Kufi"; font-weight: 700; font-style: normal; font-display: block; src: url("assets/fonts/reem-kufi-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Lalezar"; font-weight: 400; font-style: normal; font-display: block; src: url("assets/fonts/lalezar-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Mirza"; font-weight: 400; font-style: normal; font-display: block; src: url("assets/fonts/mirza-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Mirza"; font-weight: 700; font-style: normal; font-display: block; src: url("assets/fonts/mirza-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "El Messiri"; font-weight: 500; font-style: normal; font-display: block; src: url("assets/fonts/el-messiri-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "El Messiri"; font-weight: 700; font-style: normal; font-display: block; src: url("assets/fonts/el-messiri-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Scheherazade New"; font-weight: 400; font-style: normal; font-display: block; src: url("assets/fonts/scheherazade-new-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Scheherazade New"; font-weight: 700; font-style: normal; font-display: block; src: url("assets/fonts/scheherazade-new-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Noto Naskh Arabic"; font-weight: 400; font-style: normal; font-display: block; src: url("assets/fonts/noto-naskh-arabic-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Rakkas"; font-weight: 400; font-style: normal; font-display: block; src: url("assets/fonts/rakkas-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Blaka"; font-weight: 400; font-style: normal; font-display: block; src: url("assets/fonts/blaka-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Jomhuria"; font-weight: 400; font-style: normal; font-display: block; src: url("assets/fonts/jomhuria-400-normal.woff2") format("woff2"); }
