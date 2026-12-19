@@ -105,6 +105,7 @@ public class UpdaterPlugin extends Plugin {
                 o.put("versionCode", remote);
                 o.put("versionName", j.optString("versionName", ""));
                 o.put("notes", j.optString("notes", ""));
+                o.put("api", j.optInt("api", 1));
                 o.put("sha256", j.optString("sha256", ""));
                 o.put("newer", remote > localVersion());
                 call.resolve(o);

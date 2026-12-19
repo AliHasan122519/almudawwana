@@ -268,7 +268,8 @@
   var CFG = window.MDW_CONFIG || {};
   var Upd = null; try { if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) Upd = window.Capacitor.registerPlugin('Updater'); } catch (e) { Upd = null; }
   var REPO_RE = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
-  var found = null;   // وصف الإصدار الأحدث إن وُجد
+  var found = null;   // وصف إصدار APK الأحدث إن وُجد وكان لازمًا
+  var otaApi = 0, otaStaged = false;   // مستوى الواجهات الأصلية في هذا الـ APK؛ وهل نُزِّلت حزمة واجهة جاهزة
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
   function repoNow() { var r = CFG.updateRepo || lsGet('mdw-update-repo') || ''; return REPO_RE.test(r) ? r : ''; }
@@ -284,7 +285,7 @@
     return 'تعذّر الاتصال، تأكد من الإنترنت';
   }
   function checkUpdate(repo) {
-    return Upd.check({ repo: repo }).then(function (r) { found = r && r.newer ? r : null; markUpdate(); lsSet('mdw-upd-last', String(Date.now())); return r; });
+    return Upd.check({ repo: repo }).then(function (r) { found = r && r.newer && (!otaApi || (r.api || 1) > otaApi) ? r : null; markUpdate(); lsSet('mdw-upd-last', String(Date.now())); return r; });
   }
   function updateDialog() {
     var d = dialog(), timer = null;
@@ -301,14 +302,19 @@
         input = el('input'); input.type = 'text'; input.dir = 'ltr'; input.placeholder = 'owner/repo'; input.value = repoNow(); input.autocomplete = 'off'; input.setAttribute('aria-label', 'مستودع GitHub');
         input.setAttribute('autocapitalize', 'none'); input.spellcheck = false; box.appendChild(input);
       }
-      var go = el('button', 'go'); go.type = 'button'; go.textContent = found ? 'تحديث الآن' : 'تحقق من التحديث'; box.appendChild(go);
+      var go = el('button', 'go'); go.type = 'button'; go.textContent = otaStaged ? 'تطبيق التحديث الآن' : found ? 'تحديث الآن' : 'تحقق من التحديث'; box.appendChild(go);
       function repoVal() { var r = input ? input.value.trim() : repoNow(); if (!REPO_RE.test(r)) { status.textContent = 'اكتب اسم المستودع هكذا: owner/repo'; return ''; } if (input) lsSet('mdw-update-repo', r); return r; }
       go.addEventListener('click', function () {
         var repo = repoVal(); if (!repo) return;
+        if (otaStaged) { otaApply(); return; }
         go.disabled = true;
         if (!found) {
           status.textContent = 'جارٍ التحقق…';
-          checkUpdate(repo).then(function (r) { paint(r.newer ? 'يتوفر إصدار جديد: ' + (r.versionName || r.versionCode) : 'أنت على أحدث إصدار', info); }, function (e) { go.disabled = false; status.textContent = errText(e); });
+          Promise.all([otaCheck().catch(function () { return undefined; }), checkUpdate(repo).catch(function (e) { return { err: e }; })]).then(function (rs) {
+            var r = rs[1];
+            if (r && r.err && !otaStaged && !rs[0]) { go.disabled = false; status.textContent = errText(r.err); return; }
+            paint(otaStaged ? 'نُزِّل تحديث جديد وهو جاهز للتطبيق' : found ? 'يتوفر إصدار جديد: ' + (found.versionName || found.versionCode) : 'أنت على أحدث إصدار', info);
+          });
           return;
         }
         status.textContent = 'جارٍ التنزيل… 0%';
@@ -319,15 +325,44 @@
         });
       });
     }
-    paint(found ? 'يتوفر إصدار جديد: ' + (found.versionName || found.versionCode) : '', null);
-    if (Upd) Upd.info().then(function (i) { paint(found ? 'يتوفر إصدار جديد: ' + (found.versionName || found.versionCode) : '', i); }, function () {});
+    var msg0 = function () { return otaStaged ? 'نُزِّل تحديث جديد وهو جاهز للتطبيق' : found ? 'يتوفر إصدار جديد: ' + (found.versionName || found.versionCode) : ''; };
+    paint(msg0(), null);
+    if (Upd) Upd.info().then(function (i) { paint(msg0(), i); }, function () {});
   }
   $('update').addEventListener('click', updateDialog);
   /* الأيقونة مخفية ما لم يوجد تحديث؛ وللفحص اليدوي أو إدخال المستودع: اضغط عنوان «المدونة» خمس مرات متتالية */
   (function () { var taps = 0, last = 0; document.querySelector('.hero h1').addEventListener('click', function () { var now = Date.now(); taps = now - last < 900 ? taps + 1 : 1; last = now; if (taps >= 5) { taps = 0; if (!layers.length) updateDialog(); } }); })();
   /* فحص صامت عند الفتح (مرة كل 6 ساعات على الأكثر) */
   if (Upd && repoNow() && Date.now() - (Number(lsGet('mdw-upd-last')) || 0) > 6 * 3600 * 1000) {
-    setTimeout(function () { checkUpdate(repoNow()).then(function (r) { if (r.newer) toast('يتوفر تحديث جديد، اضغط زر التحديث'); }, function () {}); }, 2500);
+    setTimeout(function () { checkUpdate(repoNow()).then(function () {}, function () {}); }, 2500);
+  }
+
+  /* ---------- تحديث الواجهة مباشرةً (بلا تثبيت APK ولا إعداد) ----------
+     عند الفتح وكل فترة: يُفحص إصدار ota-latest في مستودع التحديثات، فإن وُجد أحدث نُزِّل صامتًا (ببصمة sha256) وجُهّز.
+     يُفعَّل عند التشغيل القادم، أو فورًا عند العودة إلى التطبيق إن لم يكن المستخدم يكتب شيئًا، أو بالضغط على «تطبيق الآن».
+     إن لم تعمل الحزمة الجديدة يرجع التطبيق وحده إلى النسخة السابقة المضمَّنة. */
+  var Ota = null; try { if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) Ota = window.Capacitor.registerPlugin('Ota'); } catch (e) { Ota = null; }
+  function otaCheck() {
+    var repo = repoNow(); if (!Ota || !repo) return Promise.resolve(null);
+    return Ota.check({ repo: repo }).then(function (r) {
+      lsSet('mdw-ota-last', String(Date.now()));
+      if (!r || !r.newer || !r.compatible) return r;
+      return Ota.download({ repo: repo, version: r.version, needsApi: r.needsApi, sha256: r.sha256 }).then(function () {
+        otaStaged = true; toast('نُزِّل تحديث جديد للتطبيق', { label: 'تطبيق الآن', fn: otaApply }); return r;
+      });
+    });
+  }
+  function otaApply() { if (Ota) Ota.apply().catch(function () { toast('تعذّر تطبيق التحديث'); }); }
+  function otaIdle() { return !layers.length && !note.value.trim(); }
+  if (Ota) {
+    Ota.status().then(function (s) { otaApi = s.api || 0; }, function () {});
+    var otaDue = function () { return Date.now() - (Number(lsGet('mdw-ota-last')) || 0) > 15 * 60 * 1000; };
+    if (repoNow() && otaDue()) setTimeout(function () { otaCheck().catch(function () {}); }, 1500);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState !== 'visible') return;
+      if (otaStaged && otaIdle()) { otaApply(); return; }
+      if (!otaStaged && repoNow() && otaDue()) otaCheck().catch(function () {});
+    });
   }
 
   /* ---------- المدوّنات: لكل مدوّنة قوائمها ومعلوماتها وكتابها ---------- */
@@ -502,4 +537,5 @@
   function paintTheme() { var d = root.getAttribute('data-theme') === 'dark'; sun.style.display = d ? '' : 'none'; moon.style.display = d ? 'none' : ''; var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', d ? '#041412' : '#f3efe3'); }
   $('theme').addEventListener('click', function () { var n = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'; root.setAttribute('data-theme', n); try { localStorage.setItem('mdw-theme', n); } catch (e) { /* ignore */ } paintTheme(); });
   paintTheme(); renderCats(); grow();
+  if (Ota) Ota.ready().catch(function () {});   // تأكيد أن الواجهة اشتغلت، وإلا رجع التطبيق إلى النسخة السابقة عند التشغيل القادم
 })();
