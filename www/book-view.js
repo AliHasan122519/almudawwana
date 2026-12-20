@@ -26,7 +26,7 @@
     themeStyle(set.theme);
     var sg = BC.suggestTitles(model, set.blogName || set.nbName || '', set.seed || 0)[0] || {};
     var title = (set.title || '').trim() || sg.title || 'كتابي';
-    var html = BC.render(model, { title: title, sub: sg.sub, author: set.author });
+    var html = BC.render(model, { title: title, sub: sg.sub, author: set.author, nbName: set.blogName || set.nbName || '' });
     host.textContent = '';
     var src = document.createElement('div'); src.className = 'bk'; src.setAttribute('dir', 'rtl'); src.setAttribute('lang', 'ar'); src.innerHTML = html;
     var t = src.querySelector('.cover-title'); if (t) { var n = t.textContent.length; if (n > 34) t.classList.add('xlong'); else if (n > 15) t.classList.add('long'); }

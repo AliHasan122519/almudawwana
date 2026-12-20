@@ -6,9 +6,10 @@
   var uid = function () { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); };
 
   /* ---------- الحالة: مدوّنات متعددة، لكل مدوّنة قوائمها ومعلوماتها وإعدادات كتابها ---------- */
-  function fresh() { return { cats: C.DEFAULTS.map(function (d) { return { id: d.id, name: d.name, builtin: true, kw: {} }; }), notes: [], topics: {} }; }
+  /* المدوّنة الجديدة فارغة تمامًا: لا قوائم ولا كتاب. القوائم تُنشأ وحدها عند كتابة أول معلومة بحسب نوعها وموضوعها. */
+  function fresh() { return { cats: [], notes: [], topics: {} }; }
   function sane(st) {
-    if (!st || !Array.isArray(st.cats) || !st.cats.length) st = fresh();
+    if (!st || !Array.isArray(st.cats)) st = fresh();
     if (!Array.isArray(st.notes)) st.notes = [];
     if (!st.topics || typeof st.topics !== 'object') st.topics = {};
     st.notes.forEach(function (n) { delete n.tpl; });   // ذاكرة مؤقتة قديمة كانت تُحفظ مع كل معلومة
@@ -67,6 +68,7 @@
   /* القائمة المنبثقة لاختيار فئة */
   function picker(current, onPick, exclude) {
     var d = dialog();
+    if (!state.cats.length) d.box.appendChild(el('p', 'dlg-note', 'لا توجد قوائم بعد. اكتب أي معلومة في الحقل فيُنشئ التطبيق القائمة المناسبة تلقائيًا.'));
     state.cats.forEach(function (c) {
       if (c.id === exclude) return;
       var b = el('button', 'drawer-item'); b.type = 'button'; b.appendChild(el('span', 'drawer-label', c.name));
@@ -117,6 +119,7 @@
   function renderCats() {
     if (window.__paintBook) window.__paintBook();
     var box = $('cats'); box.textContent = '';
+    if (!state.cats.length) { box.appendChild(el('p', 'empty-hint', 'مدونة فارغة. اكتب أي معلومة في الحقل أعلاه، فيصنّفها التطبيق وينشئ لها القوائم المناسبة ويرتّبها ويفهرسها.')); return; }
     state.cats.forEach(function (c) {
       var b = el('button', 'drawer-item cat-btn'); b.type = 'button'; b.appendChild(el('span', 'drawer-label', c.name)); var cn = state.notes.filter(function (n) { return n.cat === c.id; }).length; if (cn > 0) { var bd = el('span', 'cnt', String(cn)); bd.setAttribute('aria-label', cn + ''); b.appendChild(bd); } b.appendChild(icon('chevron'));
       b.addEventListener('click', function () { openCat(c.id); });
@@ -140,12 +143,12 @@
     // نص طويل بمعلومات متعددة أو فيه عناوين (ولم يختر المستخدم قائمة): كل معلومة إلى قائمتها والعناوين تُحذف
     if (!(chosen && cat(chosen))) { var parts = C.parse(text, state.cats); if (parts.length > 1 || (parts[0] && (parts[0].text !== text || parts[0].hint || parts[0].head))) { addMany(text, parts); return; } }
     var r = C.classify(text, state.cats, { topics: state.topics, notes: state.notes });
-    var created1 = [], kd1 = (chosen && cat(chosen)) ? null : C.detectKind(text);
-    var target = chosen && cat(chosen) ? chosen : kd1 ? kindList(kd1, created1) : (!r.fit && subjectList(text, created1)) || r.cat;
+    var created1 = [];
+    var target = chosen && cat(chosen) ? chosen : routeList(text, null, '', r, created1);
     if (chosen) C.learn(cat(chosen), text, chosen !== r.cat ? cat(r.cat) : null);
     state.topics = r.allTopics;
     state.notes.unshift({ id: uid(), cat: target, text: text, ts: Date.now(), topic: r.topic || null });
-    renderCats(); if (save()) toast('أُضيفت إلى ' + cat(target).name + (created1.length ? ' · أُنشئت قائمة جديدة' : ''));
+    renderCats(); if (save()) toast('أُضيفت إلى ' + cat(target).name + (created1.length ? ' · أُنشئت قائمة «' + created1.map(function (c) { return c.name; }).join('، ') + '»' : ''));
     note.value = ''; grow(); note.blur(); setChosen(null);
   });
 
@@ -154,6 +157,21 @@
   function kindList(kd, created) {
     var id = C.kindCatId(kd, state.cats); if (id) return id;
     var c = { id: 'c' + uid(), name: kd.name, builtin: false, kw: {}, auto: true }; state.cats.push(c); created.push(c); return c.id;
+  }
+
+  /* القائمة الأصلية (فوائد/قواعد/أصول/إضاءات) تُنشأ عند أول حاجة إليها فقط */
+  function builtinList(id, created) {
+    if (cat(id)) return id;
+    var d = C.DEFAULTS.filter(function (x) { return x.id === id; })[0]; if (!d) return id;
+    var c = { id: d.id, name: d.name, builtin: true, kw: {}, auto: true }; state.cats.push(c); created.push(c); return c.id;
+  }
+  /* أي قائمة لهذا النص؟ عنوان التوجيه، ثم نوع النص (مثال، تعريف، هامش، تنبيه…)، ثم إشارة القوائم الأصلية وقوائم المستخدم، ثم موضوع النص، وإلا «فوائد».
+     ولا تُنشأ قائمة إلا لنص يحتاجها (والمدوّنة تبدأ فارغة). */
+  function routeList(text, hint, head, r, created) {
+    if (hint && cat(hint)) return hint;
+    var kd = C.detectKind(head || text); if (kd) return kindList(kd, created);
+    if (r.fit) return builtinList(r.cat, created);
+    return subjectList(head ? head + '\n' + text : text, created) || builtinList('fawaid', created);
   }
 
   /* لا قائمة تناسب النص: قائمة بموضوعه (الموجودة إن وُجدت وإلا تُنشأ) */
@@ -170,8 +188,7 @@
       var full = part.head ? part.head + '\n' + part.text : part.text;
       var r = C.classify(full, state.cats, { topics: state.topics, notes: made.concat(state.notes) });
       state.topics = r.allTopics;
-      var kd = part.hint && cat(part.hint) ? null : C.detectKind(part.head || part.text);
-      var to = part.hint && cat(part.hint) ? part.hint : kd ? kindList(kd, created) : (!r.fit && subjectList(part.head ? part.head + '\n' + part.text : part.text, created)) || r.cat;
+      var to = routeList(part.text, part.hint, part.head, r, created);
       var nn = { id: uid(), cat: to, text: part.text, ts: ts + (parts.length - i), topic: r.topic || null }; if (part.head) nn.head = part.head; if (part.raw) nn.raw = part.raw; made.push(nn);
       counts[to] = (counts[to] || 0) + 1;
     });
@@ -240,7 +257,8 @@
     var added = 0;
     o.notes.forEach(function (n) {
       if (!n || typeof n.text !== 'string' || !n.text.trim() || typeof n.id !== 'string' || ids[n.id]) return;
-      var to = map[n.cat] || (catIn(st, n.cat) ? n.cat : 'fawaid');
+      var to = map[n.cat] || (catIn(st, n.cat) ? n.cat : null);
+      if (!to) { to = 'fawaid'; if (!catIn(st, to)) st.cats.push({ id: 'fawaid', name: 'فوائد', builtin: true, kw: {} }); }
       var nn = { id: n.id, cat: to, text: n.text, ts: Number(n.ts) || 0, topic: typeof n.topic === 'string' ? n.topic : null };
       if (typeof n.head === 'string' && n.head) nn.head = n.head; if (typeof n.raw === 'string' && n.raw) nn.raw = n.raw;
       st.notes.push(nn); ids[n.id] = 1; added++;

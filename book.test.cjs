@@ -57,8 +57,25 @@ T('مجال مجهول: اسم صحيح البنية', / في /.test(odd) && odd
 T('خمس طبعات أولها السوداء الرئيسية بألوان رسمية هادئة وخطوط', Object.keys(S.THEMES).length === 5 && Object.keys(S.THEMES)[0] === 'sawda' && S.DEFAULT_THEME === 'sawda' && Object.keys(S.THEMES).every(id => S.THEMES[id].v.accent && S.THEMES[id].v.body && S.THEMES[id].sw.length === 3));
 T('متغيرات وقواعد الطباعة', S.rootVars('khadra').includes('--bk-accent:#1d4d3b') && S.css().includes('@page body') && S.rootVars('غير موجود').includes('--bk-cloth:#101010') && S.rootVars('amiriyya').includes('--bk-cloth:#101010'));
 
+
+// المقدّمة والخاتمة: بليغتان، مختلفتان من كتاب إلى آخر، ثابتتان للكتاب نفسه
+{
+  const sec = (h, cls) => (h.match(new RegExp('<section class="' + cls + '[^>]*>[\\s\\S]*?</section>')) || [''])[0].replace(/<[^>]+>/g, ' ');
+  const a1 = K.render(m, { title: 'البدر المنير في تعبير الرؤيا', author: 'فلان', nbName: 'الرؤى' });
+  const a2 = K.render(m, { title: 'الدرر المنثورة في الفقه', author: 'فلان', nbName: 'الفقه' });
+  const a3 = K.render(m, { title: 'البدر المنير في تعبير الرؤيا', author: 'فلان', nbName: 'الرؤى' });
+  const p1 = sec(a1, 'front preface'), p2 = sec(a2, 'front preface'), c1 = sec(a1, 'colophon'), c2 = sec(a2, 'colophon');
+  T('مقدّمة مطوّلة بصيغة الحمد والصلاة وأما بعد', p1.includes('الحمد لله') && /أما بعد|وبعد/.test(p1) && p1.includes('منهج الترتيب') && p1.split(/\s+/).length > 110, p1.slice(0, 80));
+  T('مقدّمة كل كتاب تختلف عن غيره', p1 !== p2 && c1 !== c2, '');
+  T('ثباتها للكتاب نفسه', sec(a1, 'front preface') === sec(a3, 'front preface') && sec(a1, 'colophon') === sec(a3, 'colophon'), '');
+  T('اسم الكتاب يرد في المقدّمة والخاتمة', p1.includes('البدر المنير في تعبير الرؤيا') && (c1.includes('البدر المنير في تعبير الرؤيا') || c1.includes('وكان الفراغ منه')), '');
+  T('خاتمة فيها «وكان الفراغ منه» ودعاء', c1.includes('وكان الفراغ منه') && /الحمد لله|اللهم|ربَّنا|سبحانك|صلّى الله/.test(c1), c1.slice(0, 120));
+  const seen = new Set(); for (let i = 0; i < 40; i++) seen.add(sec(K.render(m, { title: 'كتاب رقم ' + i, nbName: 'م' + i }), 'front preface'));
+  T('تنوّع كبير في المقدّمات (40 كتابًا بنصوص متعددة)', seen.size >= 30, seen.size);
+}
+
 function hsl(h) { const n = parseInt(h.slice(1), 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn; return { l, s: d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1)) }; }
-T('ألوان العناوين والغلاف داكنة هادئة لا فاقعة', Object.values(S.THEMES).every(th => ['accent', 'cloth', 'ink'].every(k => { const x = hsl(th.v[k]); return x.l < 0.34 && x.s < 0.62; })), JSON.stringify(Object.keys(S.THEMES).map(id => ['accent', 'cloth'].map(k => hsl(S.THEMES[id].v[k])))));
+T('ألوان العناوين والغلاف داكنة هادئة لا فاقعة', Object.values(S.THEMES).every(th => ['accent', 'hi', 'cloth', 'ink'].every(k => { const x = hsl(th.v[k]); return x.l < 0.34 && x.s < 0.62; })), JSON.stringify(Object.keys(S.THEMES).map(id => ['accent', 'cloth'].map(k => hsl(S.THEMES[id].v[k])))));
 T('ورق فاتح دافئ بلا تشبّع', Object.values(S.THEMES).every(th => { const x = hsl(th.v.page); return x.l > 0.88 && x.s < 0.5; }));
 console.log(ok + ' نجح، ' + bad + ' فشل');
 process.exit(bad ? 1 : 0);

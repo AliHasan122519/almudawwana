@@ -39,7 +39,13 @@ let ok = 0, bad = 0; const check = (name, cond) => { console.log((cond ? 'OK   '
   await p.goto(URL);
   const stateOf = () => p.evaluate(() => { const s = JSON.parse(localStorage.getItem('mdw-store-v2')); return (s.blogs.find((b) => b.id === s.active) || s.blogs[0]).state; });
   const names = () => p.$$eval('#cats .drawer-label', (a) => a.map((x) => x.textContent));
-  check('أربع قوائم افتراضية', JSON.stringify(await names()) === JSON.stringify(['فوائد', 'قواعد', 'أصول', 'إضاءات']));
+  check('أول تشغيل: مدوّنة فارغة تمامًا بلا قوائم ولا كتاب', (await names()).length === 0 && (await p.isVisible('.empty-hint')) && (await p.textContent('#blog-name')) === 'مدونتي');
+  await p.click('#book'); await p.waitForTimeout(250);
+  check('لا كتاب قبل أول معلومة', (await p.$$('.book-back')).length === 0 && (await p.textContent('#toast')).includes('دوّن'));
+  // تهيئة مدوّنة بالقوائم الأربع القديمة لتبقى بقية الاختبارات على حالها
+  await p.evaluate(() => localStorage.setItem('mdw-store-v2', JSON.stringify({ active: 'b1', blogs: [{ id: 'b1', name: 'مدونتي', state: { cats: [['fawaid', 'فوائد'], ['qawaid', 'قواعد'], ['usul', 'أصول'], ['idaat', 'إضاءات']].map((x) => ({ id: x[0], name: x[1], builtin: true, kw: {} })), notes: [], topics: {} }, book: {} }] })));
+  await p.reload(); await p.waitForTimeout(200);
+  check('القوائم الأربع المهيّأة', JSON.stringify(await names()) === JSON.stringify(['فوائد', 'قواعد', 'أصول', 'إضاءات']));
   check('لا زر «المزيد»', (await p.$$('#menu, .menu-toggle')).length === 0);
   const add = async (t) => { await p.fill('#note', t); await p.click('#plus'); await p.waitForTimeout(80); return p.textContent('#toast'); };
   check('عدد السور ← فوائد', (await add('عدد سور القرآن 114')).includes('فوائد'));
@@ -112,11 +118,17 @@ let ok = 0, bad = 0; const check = (name, cond) => { console.log((cond ? 'OK   '
   // مدوّنات متعددة: لكل مدوّنة قوائمها وكتابها
   await p.click('#blog'); await p.waitForTimeout(150);
   await p.fill('.blog-add input', 'تعبير الرؤى'); await p.click('.blog-add .go'); await p.waitForTimeout(300);
-  check('مدوّنة جديدة بقوائم فارغة', (await p.textContent('#blog-name')) === 'تعبير الرؤى' && (await p.$$('#cats .cnt')).length === 0 && (await names()).length === 4);
+  check('مدوّنة جديدة بقوائم فارغة', (await p.textContent('#blog-name')) === 'تعبير الرؤى' && (await p.$$('#cats .cnt')).length === 0 && (await names()).length === 0 && (await p.isVisible('.empty-hint')));
   await p.click('#book'); await p.waitForTimeout(300);
   check('كتاب المدوّنة الفارغة لا يُصنع', (await p.$$('.book-back')).length === 0);
   await p.fill('#note', 'أنواع الرؤى:\n\n1- محمود ظاهرًا محمود باطنًا\n2- محمود ظاهرًا مذموم باطنًا'); await p.click('#plus'); await p.waitForTimeout(250);
   await p.fill('#note', 'الرؤيا الصادقة جزء من ستة وأربعين جزءا من النبوة'); await p.click('#plus'); await p.waitForTimeout(250);
+  check('القوائم تُنشأ وحدها بحسب النص: «أنواع» و«تعبير الرؤى»', (await names()).includes('أنواع وأقسام') && (await names()).includes('تعبير الرؤى') && (await names()).length === 2);
+  await p.fill('#note', 'القاعدة: كل رؤيا تُفسَّر بحال الرائي'); await p.click('#plus'); await p.waitForTimeout(250);
+  await p.fill('#note', 'هامش: هذا تعليق على المسألة السابقة'); await p.click('#plus'); await p.waitForTimeout(250);
+  await p.fill('#note', 'تنبيه: لا تجزم بالتعبير'); await p.click('#plus'); await p.waitForTimeout(250);
+  const nm2 = await names();
+  check('قائمة لكل نوع: قواعد، هوامش، تنبيهات (بلا تقييد بالأربع الأصلية)', nm2.includes('قواعد') && nm2.includes('هوامش وتعليقات') && nm2.includes('تنبيهات') && !nm2.includes('أصول') && !nm2.includes('إضاءات') && nm2.length === 5);
   await p.click('#book'); await p.waitForFunction(() => document.querySelectorAll('.book-host .pagedjs_page').length > 4, null, { timeout: 20000 }); await p.waitForTimeout(300);
   check('كتاب المدوّنة الجديدة باسم يناسب مادتها (الرؤى)', /الرؤى|الرؤيا|الأحلام|التعبير|الرؤي/.test(await p.evaluate(() => document.querySelector('.cover-title').textContent)));
   await p.goBack(); await p.waitForTimeout(300);
@@ -249,7 +261,7 @@ let ok = 0, bad = 0; const check = (name, cond) => { console.log((cond ? 'OK   '
   check('الاستعادة مرتين لا تكرر', (await p.$$eval('#cats .cnt', (a) => a.map((x) => x.textContent))).join(',') === '1,2,1,1');
   // بيانات تالفة لا تُمسح بصمت
   await p.evaluate(() => localStorage.setItem('mdw-store-v2', '{تالف')); await p.reload(); await p.waitForTimeout(150);
-  check('بيانات تالفة: القوائم الأربع تعمل', (await names()).length === 4 && (await p.evaluate(() => localStorage.getItem('mdw-store-v2-corrupt'))) === '{تالف');
+  check('بيانات تالفة: يبدأ بمدوّنة فارغة وتبقى نسخة من التالف', (await names()).length === 0 && (await p.evaluate(() => localStorage.getItem('mdw-store-v2-corrupt'))) === '{تالف');
   // الوضع
   const t0 = await p.getAttribute('html', 'data-theme'); await p.click('#theme'); check('تبديل الوضع', (await p.getAttribute('html', 'data-theme')) !== t0);
   await p.screenshot({ path: path.resolve(__dirname, '../shots/main-light.png') });
