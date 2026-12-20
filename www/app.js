@@ -448,6 +448,15 @@
       ignoredKey = key; updatePopup(u, false);
     });
   }
+  /* فحص ذاتي للتصنيف على هذا الجهاز: نص قصير بعلامات اتجاه خفية كالتي يضيفها اللصق من الجوال، يجب أن يُفهَم كما هو (مربّعان بعنواني نوعين، ثم مثلان تحت «:الأمثال») */
+  function classifyCheck() {
+    try {
+      var t = ['انواع الرؤى:', '1- محمود ظاهرًا محمود باطنًا', '2- مذموم ظاهرًا مذموم باطنًا', '', 'طرق استقراء المنامات:', '1- قاعدة الاشتقاق', '2- قاعدة التشبيه', '', ':الأمثال', 'اتفق القط والفار على خراب الدار', 'التجارة شطارة والصلاة نور'].map(function (l) { return l ? '\u200F' + l.replace(/ /g, '\u00A0') + '\u200E' : l; }).join('\r\n');
+      var r = C.parse(t, []), kinds = r.map(function (x) { return x.head ? 'م' : x.kh && x.kh.name === 'أمثال' ? 'ث' : '؟'; }).join('');
+      var k1 = C.detectKind(r[0] && r[0].head, true), k2 = C.detectKind(r[1] && r[1].head, true);
+      return kinds === 'ممثث' && k1 && k1.name === 'أنواع وأقسام' && k2 && k2.name === 'طرق ومناهج' ? 'سليم' : 'خلل (' + kinds + ')';
+    } catch (e) { return 'خلل: ' + e.message; }
+  }
   /* حالة التحديث (خمس نقرات على عنوان «المدونة»): الإصدار والمستودع ونتيجة كل فحص، وسبب أي تعذّر حرفيًا */
   function manualCheck() {
     var d = dialog(), box = d.box, info = {}; pushLayer(d.back);
@@ -455,7 +464,7 @@
     function paint(u) {
       box.textContent = ''; box.appendChild(el('p', 'dlg-note strong', 'حالة التحديث'));
       row('الإصدار', info.ver || '—'); row('الواجهة المحدَّثة', info.active ? info.active : 'لا (النسخة المضمَّنة)'); row('مستوى الإضافة', info.api || '—'); row('المستودع', repoNow() || 'غير مضبوط');
-      row('فحص الواجهة', diag.ota); row('فحص التطبيق', diag.apk);
+      row('فحص الواجهة', diag.ota); row('فحص التطبيق', diag.apk); row('فحص التصنيف', classifyCheck());
       if (u) { var go = el('button', 'go'); go.type = 'button'; go.textContent = 'حدّث الآن'; go.addEventListener('click', function () { updatePopup(u, true); }); box.appendChild(go); }
       var re = el('button', 'drawer-item'); re.type = 'button'; re.appendChild(el('span', 'drawer-label', 'تحقق الآن'));
       re.addEventListener('click', function () { box.textContent = ''; box.appendChild(el('p', 'dlg-note strong', 'جارٍ التحقق…')); statusReady.then(findUpdates).then(paint); });

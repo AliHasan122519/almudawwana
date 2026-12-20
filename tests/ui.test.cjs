@@ -297,6 +297,7 @@ let ok = 0, bad = 0; const check = (name, cond) => { console.log((cond ? 'OK   '
   await p.reload(); await p.evaluate(() => { window.__remote = { versionCode: 5, versionName: '1.0.5', newer: false }; });
   await p.evaluate(() => { const h = document.querySelector('.hero h1'); for (let i = 0; i < 5; i++) h.click(); }); await p.waitForTimeout(1200);
   check('خمس نقرات: شاشة «حالة التحديث» بنتيجة كل فحص', ((await p.$$('.dlg')).length ? await p.textContent('.dlg') : '').includes('حالة التحديث') && ((await p.textContent('.dlg')).includes('فحص الواجهة: لا جديد')) && (await p.textContent('.dlg')).includes('ali/mudawwana') && (await p.textContent('.dlg')).includes('1.0.5'));
+  check('شاشة الحالة تعرض «فحص التصنيف: سليم» (فحص ذاتي بنص بأسلوب لصق الجوال)', (await p.textContent('.dlg')).includes('فحص التصنيف: سليم'));
   await p.goBack(); await p.waitForTimeout(300);
   await p.goBack(); await p.waitForTimeout(200);
   // نسخة احتياطية واستعادة
