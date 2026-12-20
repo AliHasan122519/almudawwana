@@ -43,5 +43,14 @@ const srv = http.createServer((q, r) => { let f = path.join(ROOT, decodeURICompo
   const s3 = JSON.parse(await p3.evaluate(() => localStorage.getItem('mdw-store-v2'))).blogs[0].state;
   T('الشروح: ثلاث قوائم فقط (أصول ١٠، قواعد ١٣، طرق ومناهج ١١) بلا تقطيع ولا قوائم عشوائية', cnt(s3) === ['أصول:10', 'قواعد:13', 'طرق ومناهج:11'].sort().join('|'), cnt(s3));
   T('كل شرح معلومة واحدة كاملة (لا تُقطَّع الأسطر الطويلة تحت العنوان)', s3.notes.every((n) => !/\n/.test(n.text) && n.text.length > 60) && s3.notes.some((n) => n.text.length > 140), '');
+  // مرجع بشرح مبسط لكل أصل وقاعدة وطريقة، ولكل منها ثلاثة أمثلة: كل واحد مربّع بعنوانه في قائمته، ومعه تنبيهات
+  const ctx4 = await b.newContext({ viewport: { width: 400, height: 800 } }); const p4 = await ctx4.newPage();
+  await ctx4.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "window.MDW_CONFIG = { updateRepo: '' };" }));
+  await p4.goto('http://127.0.0.1:' + srv.address().port + '/index.html'); await p4.waitForTimeout(500);
+  await p4.fill('#note', fs.readFileSync(path.join(__dirname, 'fixtures/reference-text.txt'), 'utf8')); await p4.click('#plus'); await p4.waitForTimeout(900);
+  const s4 = JSON.parse(await p4.evaluate(() => localStorage.getItem('mdw-store-v2'))).blogs[0].state;
+  T('المرجع: ثلاث قوائم (أصول ١٠، قواعد ١٣، طرق ومناهج ١١) كل معلومة بعنوانها', cnt(s4) === ['أصول:10', 'قواعد:13', 'طرق ومناهج:11'].sort().join('|') && s4.notes.every((n) => n.head), cnt(s4));
+  T('لكل معلومة شرح وثلاثة أمثلة مرقّمة (١- ٢- ٣-)', s4.notes.every((n) => { const L = n.text.split('\n'); return /^1-/.test(L[1]) && /^2-/.test(L[2]) && /^3-/.test(L[3]); }), s4.notes.filter((n) => !/^3-/.test(n.text.split('\n')[3] || '')).map((n) => n.head).join());
+  T('«المعكوس الخفي» و«المعكوس بالحكم» مشروحتان بأمثلتهما، ولهما تنبيه في المعكوس الخفي', ['قاعدة المعكوس الخفي', 'قاعدة المعكوس بالحكم'].every((h) => s4.notes.some((n) => n.head === h)) && s4.notes.find((n) => n.head === 'قاعدة المعكوس الخفي').text.includes('تنبيه:'), '');
   console.log(ok + ' نجح، ' + bad + ' فشل'); await b.close(); srv.close(); process.exit(bad ? 1 : 0);
 })();
