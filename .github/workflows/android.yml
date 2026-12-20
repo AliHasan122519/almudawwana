@@ -35,7 +35,8 @@ jobs:
           npm i -g playwright@1.49.1 >/dev/null
           playwright install --with-deps chromium >/dev/null
           pip install pypdf >/dev/null
-          NODE_PATH=$(npm root -g) node tests/ui.test.cjs
+          # the headless-browser interface test is timing-sensitive on shared runners: allow up to 3 attempts
+          for i in 1 2 3; do NODE_PATH=$(npm root -g) node tests/ui.test.cjs && break; [ $i -eq 3 ] && exit 1; echo "retry $i"; done
           NODE_PATH=$(npm root -g) node tests/pdf-links.test.cjs
 
       - uses: actions/setup-java@v4

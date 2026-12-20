@@ -229,7 +229,8 @@ let ok = 0, bad = 0; const check = (name, cond) => { console.log((cond ? 'OK   '
   check('المستودع محفوظ', (await p.evaluate(() => localStorage.getItem('mdw-update-repo'))) === 'ali/mudawwana');
   await p.reload(); await p.evaluate(() => { window.__remote = { versionCode: 5, versionName: '1.0.5', newer: false }; });
   await p.evaluate(() => { const h = document.querySelector('.hero h1'); for (let i = 0; i < 5; i++) h.click(); }); await p.waitForTimeout(1200);
-  check('لا تحديث: أنت على أحدث إصدار', ((await p.$$('.dlg')).length ? await p.textContent('.dlg') : '').includes('أحدث إصدار') || (await p.textContent('#toast')).includes('أحدث إصدار'));
+  check('خمس نقرات: شاشة «حالة التحديث» بنتيجة كل فحص', ((await p.$$('.dlg')).length ? await p.textContent('.dlg') : '').includes('حالة التحديث') && ((await p.textContent('.dlg')).includes('فحص الواجهة: لا جديد')) && (await p.textContent('.dlg')).includes('ali/mudawwana') && (await p.textContent('.dlg')).includes('1.0.5'));
+  await p.goBack(); await p.waitForTimeout(300);
   await p.goBack(); await p.waitForTimeout(200);
   // نسخة احتياطية واستعادة
   await p.click('#backup'); await p.waitForTimeout(150);

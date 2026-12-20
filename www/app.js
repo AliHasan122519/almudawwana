@@ -367,10 +367,16 @@
   function otaApply() { /* لا شيء: التفعيل من النافذة */ }
   var statusReady = Ota ? Ota.status().then(function (st) { otaApi = st.api || 0; }, function () {}) : Promise.resolve();
   var popOpen = false, ignoredKey = '';
+  var diag = { ota: 'لم يُفحص بعد', apk: 'لم يُفحص بعد' };
+  function errMsg(e) { return String((e && (e.message || e.errorMessage)) || e || 'خطأ غير معروف'); }
   function findUpdates() {
-    var repo = repoNow(); if (!repo) return Promise.resolve(null);
-    var pO = Ota ? Ota.check({ repo: repo }).then(function (r) { lsSet('mdw-ota-last', String(Date.now())); return r && r.newer && r.compatible ? r : null; }, function () { return null; }) : Promise.resolve(null);
-    var pA = Upd ? checkUpdate(repo).then(function () { return found; }, function () { return null; }) : Promise.resolve(null);
+    var repo = repoNow(); if (!repo) { diag.ota = diag.apk = 'مستودع التحديثات غير مضبوط'; return Promise.resolve(null); }
+    var pO = Ota ? Ota.check({ repo: repo }).then(function (r) {
+      lsSet('mdw-ota-last', String(Date.now()));
+      diag.ota = !r ? 'لا جواب' : r.newer ? (r.compatible ? 'يوجد تحديث للواجهة (' + r.version + ')' : 'يحتاج نسخة تطبيق أحدث') : 'لا جديد';
+      return r && r.newer && r.compatible ? r : null;
+    }, function (e) { diag.ota = 'تعذّر الفحص: ' + errMsg(e); return null; }) : (diag.ota = 'إضافة التحديث غير موجودة في هذه النسخة (ثبّت أحدث APK)', Promise.resolve(null));
+    var pA = Upd ? checkUpdate(repo).then(function (r) { diag.apk = found ? 'يوجد إصدار تطبيق جديد' : r && r.newer ? 'لا حاجة (التحديث يصل للواجهة مباشرة)' : 'لا جديد'; return found; }, function (e) { diag.apk = 'تعذّر الفحص: ' + errMsg(e); return null; }) : (diag.apk = 'غير متاح خارج التطبيق', Promise.resolve(null));
     return Promise.all([pO, pA]).then(function (x) { return x[0] ? { kind: 'ota', info: x[0], repo: repo } : x[1] ? { kind: 'apk', info: x[1], repo: repo } : null; });
   }
   function updatePopup(u, autostart) {
@@ -420,15 +426,32 @@
       ignoredKey = key; updatePopup(u, false);
     });
   }
+  /* حالة التحديث (خمس نقرات على عنوان «المدونة»): الإصدار والمستودع ونتيجة كل فحص، وسبب أي تعذّر حرفيًا */
   function manualCheck() {
-    statusReady.then(findUpdates).then(function (u) { if (u) updatePopup(u, false); else toast('أنت على أحدث إصدار'); });
+    var d = dialog(), box = d.box, info = {}; pushLayer(d.back);
+    function row(k, v) { var p = el('p', 'dlg-note'); p.textContent = k + ': ' + v; p.style.textAlign = 'start'; p.style.overflowWrap = 'anywhere'; box.appendChild(p); }
+    function paint(u) {
+      box.textContent = ''; box.appendChild(el('p', 'dlg-note strong', 'حالة التحديث'));
+      row('الإصدار', info.ver || '—'); row('الواجهة المحدَّثة', info.active ? info.active : 'لا (النسخة المضمَّنة)'); row('مستوى الإضافة', info.api || '—'); row('المستودع', repoNow() || 'غير مضبوط');
+      row('فحص الواجهة', diag.ota); row('فحص التطبيق', diag.apk);
+      if (u) { var go = el('button', 'go'); go.type = 'button'; go.textContent = 'حدّث الآن'; go.addEventListener('click', function () { updatePopup(u, true); }); box.appendChild(go); }
+      var re = el('button', 'drawer-item'); re.type = 'button'; re.appendChild(el('span', 'drawer-label', 'تحقق الآن'));
+      re.addEventListener('click', function () { box.textContent = ''; box.appendChild(el('p', 'dlg-note strong', 'جارٍ التحقق…')); statusReady.then(findUpdates).then(paint); });
+      var cl = el('button', 'drawer-item'); cl.type = 'button'; cl.appendChild(el('span', 'drawer-label', 'إغلاق')); cl.addEventListener('click', function () { closeTop(); });
+      box.appendChild(re); box.appendChild(cl);
+    }
+    box.appendChild(el('p', 'dlg-note strong', 'جارٍ التحقق…'));
+    Promise.all([Upd ? Upd.info().catch(function () { return {}; }) : {}, Ota ? Ota.status().catch(function () { return {}; }) : {}]).then(function (x) {
+      info = { ver: x[0].versionName, active: x[1].activeVersion, api: x[1].api };
+      return statusReady.then(findUpdates);
+    }).then(paint);
   }
   /* أول ما يدخل التطبيق، ثم كلما عاد إليه بعد مدة */
   if (repoNow() && (Ota || Upd)) {
     setTimeout(function () { statusReady.then(offerUpdate); }, 700);
     var lastOffer = Date.now();
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'visible' && Date.now() - lastOffer > 30 * 60 * 1000) { lastOffer = Date.now(); offerUpdate(); }
+      if (document.visibilityState === 'visible' && Date.now() - lastOffer > 10 * 60 * 1000) { lastOffer = Date.now(); offerUpdate(); }
     });
   }
 
