@@ -7,6 +7,7 @@ let ok = 0, bad = 0; const check = (name, cond) => { console.log((cond ? 'OK   '
   // نسخة وهمية من إضافة التحديث الأصلية (على الجهاز تنفّذها Java)
   await ctx.addInitScript(() => {
     window.__calls = []; window.__remote = { versionCode: 9, versionName: '1.0.9', notes: 'ميزة جديدة', sha256: 'abc', newer: true, api: 2 };
+    const MODE = localStorage.getItem('t-mode');
     const updater = {
       info: async () => ({ versionCode: 5, versionName: '1.0.5', canInstall: true }),
       check: async (a) => { window.__calls.push(['check', a.repo]); return window.__remote; },
@@ -20,9 +21,20 @@ let ok = 0, bad = 0; const check = (name, cond) => { console.log((cond ? 'OK   '
       check: async (a) => { window.__calls.push(['ota.check', a.repo]); return window.__ota; },
       download: async (a) => { window.__calls.push(['ota.download', a.version, a.sha256]); await window.__gate; return { staged: a.version }; },
       apply: async () => { window.__calls.push(['ota.apply']); } };
+    window.__remote.newer = MODE === 'apk'; window.__ota.newer = MODE === 'ota';   // افتراضيًا: لا تحديث
     window.Capacitor = { isNativePlatform: () => true, registerPlugin: (n) => n === 'Ota' ? ota : n === 'Printer' ? { print: async () => {} } : updater };
   });
   await ctx.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "window.MDW_CONFIG = { updateRepo: '' };" }));
+  // يفتح التطبيق من جديد بعد ضبط قيم التخزين (فيرجع الصفحة نظيفة مهما كان وضع سجلّ التنقل)
+  const reopen = async (kv) => {
+    kv = kv || {};
+    for (let k = 0; k < 4; k++) {       // يتأكد أن القيم ثبتت بعد إعادة التحميل (يعالج تذبذب التخزين في المتصفح الآلي)
+      await p.goto(URL);
+      await p.evaluate((o) => { for (const key of Object.keys(o)) o[key] === null ? localStorage.removeItem(key) : localStorage.setItem(key, o[key]); }, kv);
+      await p.waitForTimeout(250); await p.reload(); await p.waitForTimeout(150);
+      if (await p.evaluate((o) => Object.keys(o).every((key) => localStorage.getItem(key) === o[key]), kv)) return;
+    }
+  };
   const errs = []; p.on('pageerror', (e) => errs.push(String(e))); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
   await p.goto(URL);
   const stateOf = () => p.evaluate(() => { const s = JSON.parse(localStorage.getItem('mdw-store-v2')); return (s.blogs.find((b) => b.id === s.active) || s.blogs[0]).state; });
@@ -122,26 +134,21 @@ let ok = 0, bad = 0; const check = (name, cond) => { console.log((cond ? 'OK   '
   await p.goBack(); await p.waitForTimeout(300);
   check('الرجوع من الكتاب إلى المكتبة', (await p.$$('.lib-back')).length === 1 && (await p.$$('.book-back')).length === 0);
   await p.goBack(); await p.waitForTimeout(300);
-  await p.click('#blog'); await p.waitForTimeout(150); await p.click('.blog-row:first-of-type .blog-pick'); await p.waitForTimeout(250);
-  // التحديثات: لا يظهر شيء إلا إن وُجد تحديث، فيقول «في تحديث جديد» ثم «جارٍ التحديث»
+  await p.click('#blog'); await p.waitForTimeout(150); await p.click('.blog-row:first-of-type .blog-pick'); await p.waitForTimeout(600);
+  // نافذة التحديث: أول ما يدخل التطبيق «حدّث الآن» أو «تجاهل»، ولا شيء إن لم يوجد تحديث
   check('الواجهة تؤكّد نجاح تشغيلها للتراجع التلقائي', (await p.evaluate(() => window.__calls.filter((c) => c[0] === 'ota.ready').length)) >= 1);
-  check('لا إشعار ولا تذييل ولا «ما الجديد» حين لا تحديث', !(await p.isVisible('#upd-banner')) && (await p.$$('.app-foot, .whatsnew')).length === 0);
-  await p.evaluate(() => { localStorage.setItem('mdw-update-repo', 'ali/mudawwana'); localStorage.removeItem('mdw-ota-last'); });
-  await p.reload(); await p.evaluate(() => { window.__ota.newer = true; });
-  await p.waitForFunction(() => !document.getElementById('upd-banner').hidden, null, { timeout: 8000 }).catch(() => {});
-  check('أثناء التنزيل: «جارٍ تنزيل التحديث…» بلا زر', (await p.textContent('#upd-msg')).includes('جارٍ تنزيل') && !(await p.isVisible('#upd-go')));
-  const dl = await p.evaluate(() => window.__calls.filter((c) => c[0] === 'ota.download'));
-  check('التنزيل ببصمة الحزمة وبمستودع المستخدم', dl.length === 1 && dl[0][1] === 100 && dl[0][2] === 'f'.repeat(64) && (await p.evaluate(() => window.__calls.some((c) => c[0] === 'ota.check' && c[1] === 'ali/mudawwana'))));
-  await p.evaluate(() => window.__open()); await p.waitForTimeout(250);
-  check('بعد التنزيل: «في تحديث جديد» وزر «حدّث الآن»', (await p.textContent('#upd-msg')) === 'في تحديث جديد' && (await p.textContent('#upd-go')) === 'حدّث الآن' && (await p.$$('#toast .toast-act')).length === 0);
-  await p.screenshot({ path: path.resolve(__dirname, '../shots/upd-banner.png') });
-  await p.evaluate(() => { window.__calls.length = 0; document.dispatchEvent(new Event('visibilitychange')); }); await p.waitForTimeout(200);
-  check('العودة إلى التطبيق لا تفرض التحديث', (await p.evaluate(() => window.__calls.filter((c) => c[0] === 'ota.apply').length)) === 0);
-  await p.click('#upd-go'); await p.waitForTimeout(150);
-  check('عند الضغط: «جارٍ التحديث…» ويُستدعى التفعيل', (await p.textContent('#upd-msg')).includes('جارٍ التحديث') && !(await p.isVisible('#upd-go')) && (await p.evaluate(() => window.__calls.filter((c) => c[0] === 'ota.apply').length)) === 1);
-  await p.evaluate(() => { localStorage.removeItem('mdw-update-repo'); localStorage.removeItem('mdw-ota-last'); });
-  await p.reload(); await p.waitForTimeout(300);
-  check('بعد التحديث لا يبقى شيء ظاهر', !(await p.isVisible('#upd-banner')));
+  await reopen({ 'mdw-update-repo': 'ali/mudawwana', 't-mode': 'none' }); await p.waitForTimeout(1500);
+  check('لا نافذة ولا شريط حين لا يوجد تحديث', (await p.$$('.dlg')).length === 0 && !(await p.isVisible('#upd-banner')));
+  await reopen({ 't-mode': 'ota' }); await p.waitForSelector('.dlg .go', { timeout: 6000 }).catch(() => {});
+  check('أول الدخول: «يوجد تحديث جديد» بزرّي «حدّث الآن» و«تجاهل»', (await p.textContent('.dlg')).includes('يوجد تحديث جديد') && (await p.textContent('.dlg .go')) === 'حدّث الآن' && (await p.textContent('.dlg .drawer-item')).includes('تجاهل'));
+  await p.screenshot({ path: path.resolve(__dirname, '../shots/upd-popup.png') });
+  await p.click('.dlg .drawer-item'); await p.waitForTimeout(700);
+  check('تجاهل: تُغلق النافذة ولا تنزيل، ويبقى شريط صغير', (await p.$$('.dlg')).length === 0 && !(await p.evaluate(() => window.__calls.some((c) => c[0] === 'ota.download'))) && (await p.isVisible('#upd-banner')) && (await p.textContent('#upd-msg')) === 'في تحديث جديد');
+  await p.click('#upd-go'); await p.waitForTimeout(250);
+  check('الشريط يبدأ التحديث: «جارٍ تنزيل التحديث…» ثم التنزيل ببصمة الحزمة', (await p.textContent('.dlg')).includes('جارٍ تنزيل التحديث') && (await p.$$('.dlg .go')).length === 0 && (await p.evaluate(() => window.__calls.filter((c) => c[0] === 'ota.download' && c[1] === 100 && c[2] === 'f'.repeat(64)).length)) === 1);
+  await p.evaluate(() => window.__open()); await p.waitForTimeout(300);
+  check('بعد التنزيل: «جارٍ التحديث…» ويُستدعى التفعيل', (await p.textContent('.dlg')).includes('جارٍ التحديث') && (await p.evaluate(() => window.__calls.filter((c) => c[0] === 'ota.apply').length)) === 1);
+  await reopen({ 'mdw-update-repo': null, 't-mode': null }); await p.waitForTimeout(1000);
   // قائمة جديدة
   await p.click('#add-cat'); await p.fill('.dlg input', 'تجويد'); await p.press('.dlg input', 'Enter'); await p.waitForTimeout(250);
   check('قائمة جديدة', (await names()).includes('تجويد') && (await p.$$('.dlg')).length === 0);
@@ -174,12 +181,13 @@ let ok = 0, bad = 0; const check = (name, cond) => { console.log((cond ? 'OK   '
   await p.click('.panel-head button[aria-label="حذف القائمة"]'); await p.waitForTimeout(150); await p.click('.dlg .go'); await p.waitForTimeout(400);
   check('حُذفت القائمة وأُغلقت الصفحة', !(await names()).includes('علوم التجويد') && (await p.$$('.panel')).length === 0 && (await p.$$('.dlg')).length === 0);
   // حفظ بعد إعادة التحميل
-  await p.reload(); await p.click('#cats button:nth-child(4)'); await p.waitForTimeout(250);
+  await p.reload(); await p.click('#cats button:nth-child(4)'); await p.waitForTimeout(600);
   check('الحفظ بعد إعادة التحميل', (await p.$$eval('.panel .note p', (a) => a.map((x) => x.textContent))).join('|').includes('365'));
   await p.goBack(); await p.waitForTimeout(200);
   // التحديث من داخل التطبيق
+  await reopen({ 't-mode': 'apk' }); await p.waitForTimeout(300);
   check('أيقونة التحديث مخفية افتراضيًا', !(await p.isVisible('#update')));
-  for (let i = 0; i < 5; i++) await p.click('.hero h1');
+  await p.evaluate(() => { const h = document.querySelector('.hero h1'); for (let i = 0; i < 5; i++) h.click(); });
   await p.waitForTimeout(250);
   check('حوار التحديث يعرض الإصدار الحالي', (await p.textContent('.dlg')).includes('1.0.5'));
   await p.fill('.dlg input', 'خطأ'); await p.click('.dlg .go'); await p.waitForTimeout(100);
@@ -192,8 +200,8 @@ let ok = 0, bad = 0; const check = (name, cond) => { console.log((cond ? 'OK   '
   await p.goBack(); await p.waitForTimeout(250);
   check('المستودع محفوظ', (await p.evaluate(() => localStorage.getItem('mdw-update-repo'))) === 'ali/mudawwana');
   await p.reload(); await p.evaluate(() => { window.__remote = { versionCode: 5, versionName: '1.0.5', newer: false }; });
-  for (let i = 0; i < 5; i++) await p.click('.hero h1'); await p.waitForTimeout(200); await p.click('.dlg .go'); await p.waitForTimeout(250);
-  check('لا تحديث: أنت على أحدث إصدار', (await p.textContent('.dlg')).includes('أحدث إصدار'));
+  await p.evaluate(() => { const h = document.querySelector('.hero h1'); for (let i = 0; i < 5; i++) h.click(); }); await p.waitForTimeout(1200);
+  check('لا تحديث: أنت على أحدث إصدار', ((await p.$$('.dlg')).length ? await p.textContent('.dlg') : '').includes('أحدث إصدار') || (await p.textContent('#toast')).includes('أحدث إصدار'));
   await p.goBack(); await p.waitForTimeout(200);
   // نسخة احتياطية واستعادة
   await p.click('#backup'); await p.waitForTimeout(150);
@@ -206,9 +214,9 @@ let ok = 0, bad = 0; const check = (name, cond) => { console.log((cond ? 'OK   '
   await p.click('#backup'); await p.waitForTimeout(150);
   await p.fill('.dlg textarea', 'ليست نسخة'); await p.click('.dlg .drawer-item'); await p.waitForTimeout(100);
   check('نص غير صالح يُرفض', (await p.textContent('#toast')).includes('ليس نسخة') && (await p.$$('.dlg')).length === 1);
-  await p.fill('.dlg textarea', bk); await p.click('.dlg .drawer-item'); await p.waitForTimeout(300);
+  await p.fill('.dlg textarea', bk); await p.click('.dlg .drawer-item'); await p.waitForTimeout(700);
   check('الاستعادة ترجع المعلومات', (await p.$$eval('#cats .cnt', (a) => a.map((x) => x.textContent))).join(',') === '1,2,1,1' && (await p.$$('.dlg')).length === 0);
-  await p.click('#backup'); await p.waitForTimeout(150); await p.fill('.dlg textarea', bk); await p.click('.dlg .drawer-item'); await p.waitForTimeout(300);
+  await p.click('#backup'); await p.waitForTimeout(150); await p.fill('.dlg textarea', bk); await p.click('.dlg .drawer-item'); await p.waitForTimeout(700);
   check('الاستعادة مرتين لا تكرر', (await p.$$eval('#cats .cnt', (a) => a.map((x) => x.textContent))).join(',') === '1,2,1,1');
   // بيانات تالفة لا تُمسح بصمت
   await p.evaluate(() => localStorage.setItem('mdw-store-v2', '{تالف')); await p.reload(); await p.waitForTimeout(150);

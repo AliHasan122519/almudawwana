@@ -121,3 +121,5 @@ html[data-theme="dark"] .note { background: color-mix(in oklch, var(--card) 90%,
 .upd-banner.busy svg { animation: bkspin 1s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .upd-banner.busy svg { animation-duration: 3s; } }
 .upd-banner .go[hidden] { display: none; }
+
+.dlg .pop-spin { justify-self: center; border-color: rgba(0, 0, 0, .15); border-top-color: var(--gold); margin-top: .3rem; }

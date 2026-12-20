@@ -269,21 +269,18 @@
   var Upd = null; try { if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) Upd = window.Capacitor.registerPlugin('Updater'); } catch (e) { Upd = null; }
   var REPO_RE = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
   var found = null;   // وصف إصدار APK الأحدث إن وُجد وكان لازمًا
-  var otaApi = 0, otaStaged = false, otaState = '';   // مستوى الواجهات الأصلية في هذا الـ APK؛ وهل نُزِّلت حزمة واجهة جاهزة
+  var otaApi = 0, otaStaged = false, pending = null;   // مستوى الواجهات الأصلية في هذا الـ APK؛ وهل نُزِّلت حزمة واجهة جاهزة
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
   function repoNow() { var r = CFG.updateRepo || lsGet('mdw-update-repo') || ''; return REPO_RE.test(r) ? r : ''; }
   function markUpdate() { $('update').hidden = !found; $('update').classList.toggle('has-update', !!found); paintUpdBanner(); }
-  /* لا يظهر شيء إلا إن وُجد تحديث: «جارٍ تنزيل التحديث…» ثم «في تحديث جديد» (زر حدّث) ثم «جارٍ التحديث…» */
+  /* بعد «تجاهل»: يبقى شريط صغير «في تحديث جديد» بزر «حدّث الآن»؛ ولا يظهر شيء ما لم يوجد تحديث */
   function paintUpdBanner() {
-    var b = $('upd-banner'), kind = otaState || (found ? 'apk' : '');
-    b.hidden = !kind; if (!kind) return;
-    var busy = kind === 'downloading' || kind === 'applying';
-    b.classList.toggle('busy', busy);
-    $('upd-msg').textContent = kind === 'downloading' ? 'جارٍ تنزيل التحديث…' : kind === 'applying' ? 'جارٍ التحديث…' : 'في تحديث جديد';
-    $('upd-go').hidden = busy; $('upd-go').textContent = 'حدّث' + (kind === 'ready' ? ' الآن' : '');
+    var b = $('upd-banner'); b.hidden = !pending; b.classList.remove('busy');
+    if (!pending) return;
+    $('upd-msg').textContent = 'في تحديث جديد'; $('upd-go').hidden = false; $('upd-go').textContent = 'حدّث الآن';
   }
-  $('upd-go').addEventListener('click', function () { if (otaStaged) otaApply(); else updateDialog(); });
+  $('upd-go').addEventListener('click', function () { if (pending) updatePopup(pending, true); else updateDialog(); });
   function errText(e) {
     var m = String((e && (e.message || e.errorMessage)) || e || '');
     if (/HTTP_404/.test(m)) return 'لم يُعثر على إصدار منشور في هذا المستودع (تأكد أنه عام وأن البناء اكتمل)';
@@ -341,40 +338,79 @@
   }
   $('update').addEventListener('click', updateDialog);
   /* الأيقونة مخفية ما لم يوجد تحديث؛ وللفحص اليدوي أو إدخال المستودع: اضغط عنوان «المدونة» خمس مرات متتالية */
-  (function () { var taps = 0, last = 0; document.querySelector('.hero h1').addEventListener('click', function () { var now = Date.now(); taps = now - last < 900 ? taps + 1 : 1; last = now; if (taps >= 5) { taps = 0; if (!layers.length) updateDialog(); } }); })();
-  /* فحص صامت عند الفتح (مرة كل 6 ساعات على الأكثر) */
-  if (Upd && repoNow() && Date.now() - (Number(lsGet('mdw-upd-last')) || 0) > 6 * 3600 * 1000) {
-    setTimeout(function () { checkUpdate(repoNow()).then(function () {}, function () {}); }, 2500);
-  }
+  (function () { var taps = 0, last = 0; document.querySelector('.hero h1').addEventListener('click', function () { var now = Date.now(); taps = now - last < 900 ? taps + 1 : 1; last = now; if (taps >= 5) { taps = 0; if (!layers.length) { if (repoNow()) manualCheck(); else updateDialog(); } } }); })();
 
-  /* ---------- تحديث الواجهة مباشرةً (بلا تثبيت APK ولا إعداد) ----------
-     عند الفتح وكل فترة: يُفحص إصدار ota-latest في مستودع التحديثات، فإن وُجد أحدث نُزِّل صامتًا (ببصمة sha256) وجُهّز.
-     ثم يظهر إشعار «في تحديث جديد» بزر «حدّث الآن»، ويُفعَّل أيضًا عند التشغيل القادم. لا يظهر شيء ما لم يوجد تحديث.
-     إن لم تعمل الحزمة الجديدة يرجع التطبيق وحده إلى النسخة السابقة المضمَّنة. */
+  /* ---------- نافذة التحديث ----------
+     أول ما يدخل المستخدم التطبيق يُفحص مستودع التحديثات؛ فإن وُجد تحديث ظهرت نافذة منبثقة: «حدّث الآن» أو «تجاهل».
+     «حدّث الآن»: تنزيل ببصمة sha256 ثم تفعيل فوري (تحديث الواجهة بلا تثبيت)، أو تنزيل APK وفتح المثبّت إن تغيّر كود أندرويد.
+     «تجاهل»: تُغلق النافذة ويبقى شريط صغير «في تحديث جديد». ولا يظهر شيء ما لم يوجد تحديث. وإن لم تعمل الحزمة الجديدة رجع التطبيق وحده للنسخة السابقة. */
   var Ota = null; try { if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) Ota = window.Capacitor.registerPlugin('Ota'); } catch (e) { Ota = null; }
-  function otaCheck() {
-    var repo = repoNow(); if (!Ota || !repo) return Promise.resolve(null);
-    return Ota.check({ repo: repo }).then(function (r) {
-      lsSet('mdw-ota-last', String(Date.now()));
-      if (!r || !r.newer || !r.compatible) return r;
-      otaState = 'downloading'; paintUpdBanner();
-      return Ota.download({ repo: repo, version: r.version, needsApi: r.needsApi, sha256: r.sha256 }).then(function () {
-        otaStaged = true; otaState = 'ready'; paintUpdBanner(); return r;
-      }, function (e) { otaState = ''; paintUpdBanner(); throw e; });
+  function otaCheck() { return Promise.resolve(undefined); }   // (حوار APK القديم لم يعد يفحص الواجهة؛ النافذة تتولى ذلك)
+  function otaApply() { /* لا شيء: التفعيل من النافذة */ }
+  var statusReady = Ota ? Ota.status().then(function (st) { otaApi = st.api || 0; }, function () {}) : Promise.resolve();
+  var popOpen = false, ignoredKey = '';
+  function findUpdates() {
+    var repo = repoNow(); if (!repo) return Promise.resolve(null);
+    var pO = Ota ? Ota.check({ repo: repo }).then(function (r) { lsSet('mdw-ota-last', String(Date.now())); return r && r.newer && r.compatible ? r : null; }, function () { return null; }) : Promise.resolve(null);
+    var pA = Upd ? checkUpdate(repo).then(function () { return found; }, function () { return null; }) : Promise.resolve(null);
+    return Promise.all([pO, pA]).then(function (x) { return x[0] ? { kind: 'ota', info: x[0], repo: repo } : x[1] ? { kind: 'apk', info: x[1], repo: repo } : null; });
+  }
+  function updatePopup(u, autostart) {
+    if (popOpen) return; popOpen = true;
+    var d = dialog(), box = d.box, timer = null, installing = false;
+    d.back._after = function () { popOpen = false; clearInterval(timer); if (!installing) { pending = u; paintUpdBanner(); } };
+    pushLayer(d.back);
+    function show(text, spin, buttons) {
+      box.textContent = '';
+      if (spin) box.appendChild(el('span', 'book-spin pop-spin'));
+      box.appendChild(el('p', 'dlg-note strong', text));
+      (buttons || []).forEach(function (b) { box.appendChild(b); });
+    }
+    function close() { closeTop(); }
+    function fail(msg) { installing = false; var ok = el('button', 'go'); ok.type = 'button'; ok.textContent = 'إغلاق'; ok.addEventListener('click', close); show(msg || 'تعذّر التحديث، حاول لاحقًا', false, [ok]); }
+    function install() {
+      installing = true; pending = null; paintUpdBanner();
+      if (u.kind === 'ota') {
+        show('جارٍ تنزيل التحديث…', true);
+        Ota.download({ repo: u.repo, version: u.info.version, needsApi: u.info.needsApi, sha256: u.info.sha256 }).then(function () {
+          show('جارٍ التحديث…', true); return Ota.apply();
+        }).catch(function () { pending = u; fail('تعذّر تنزيل التحديث، تأكد من الإنترنت وحاول لاحقًا'); });
+      } else {
+        show('جارٍ التنزيل… 0%', true);
+        timer = setInterval(function () { Upd.progress().then(function (p) { if (p.state === 'downloading' && p.total > 0) show('جارٍ التنزيل… ' + Math.floor(100 * p.done / p.total) + '%', true); }, function () {}); }, 500);
+        Upd.install({ repo: u.repo, sha256: u.info.sha256 || '' }).then(function () {
+          clearInterval(timer); var ok = el('button', 'go'); ok.type = 'button'; ok.textContent = 'حسنًا'; ok.addEventListener('click', close);
+          show('اضغط «تثبيت» في نافذة أندرويد لإكمال التحديث', false, [ok]);
+        }, function (e) {
+          clearInterval(timer); pending = u;
+          fail(/NEEDS_PERMISSION/.test(String(e && (e.message || e.errorMessage) || e)) ? 'فعّل «السماح بالتثبيت من هذا المصدر» ثم افتح التحديث مرة أخرى' : errText(e));
+        });
+      }
+    }
+    if (autostart) { install(); return; }
+    var go = el('button', 'go'), no = el('button', 'drawer-item');
+    go.type = 'button'; go.textContent = 'حدّث الآن'; go.addEventListener('click', install);
+    no.type = 'button'; no.appendChild(el('span', 'drawer-label', 'تجاهل')); no.addEventListener('click', close);
+    show('يوجد تحديث جديد للتطبيق', false, [go, no]);
+  }
+  function offerUpdate() {
+    if (popOpen || layers.length) return;
+    findUpdates().then(function (u) {
+      if (!u || popOpen || layers.length) return;
+      var key = u.kind + (u.info.version || u.info.versionCode);
+      if (key === ignoredKey) { pending = u; paintUpdBanner(); return; }
+      ignoredKey = key; updatePopup(u, false);
     });
   }
-  function otaApply() {
-    if (!Ota) return;
-    otaState = 'applying'; paintUpdBanner();
-    Ota.apply().catch(function () { otaState = 'ready'; paintUpdBanner(); toast('تعذّر تطبيق التحديث'); });
+  function manualCheck() {
+    statusReady.then(findUpdates).then(function (u) { if (u) updatePopup(u, false); else toast('أنت على أحدث إصدار'); });
   }
-  if (Ota) {
-    Ota.status().then(function (st) { otaApi = st.api || 0; }, function () {});
-    var otaDue = function () { return Date.now() - (Number(lsGet('mdw-ota-last')) || 0) > 15 * 60 * 1000; };
-    if (repoNow() && otaDue()) setTimeout(function () { otaCheck().catch(function () {}); }, 1500);
+  /* أول ما يدخل التطبيق، ثم كلما عاد إليه بعد مدة */
+  if (repoNow() && (Ota || Upd)) {
+    setTimeout(function () { statusReady.then(offerUpdate); }, 700);
+    var lastOffer = Date.now();
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState !== 'visible') return;
-      if (!otaStaged && repoNow() && otaDue()) otaCheck().catch(function () {});
+      if (document.visibilityState === 'visible' && Date.now() - lastOffer > 30 * 60 * 1000) { lastOffer = Date.now(); offerUpdate(); }
     });
   }
 
