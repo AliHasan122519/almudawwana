@@ -6,10 +6,16 @@
   var K = root.BookCore || (typeof require !== 'undefined' ? require('./book-core.js') : null);
   var O = K.ORN;
 
-  /* ألوان رسمية هادئة كالتي في الكتب العالمية: عنّابي، أخضر زجاجي، كحلي، جلد بنّي؛ مع ذهب عتيق وورق دافئ وحبر فحمي.
+  /* اللون الرئيسي للكتب الأسود (الطبعة السوداء، وهي الافتراضية)؛ وبقية الطبعات: عنّابي، أخضر زجاجي، كحلي، جلد بنّي؛ مع ذهب عتيق وورق دافئ وحبر فحمي.
      لا ألوان فاقعة ولا برتقالي: العناوين بدرجات داكنة مكتومة. */
   var THEMES = {
-    amiriyya: {
+    sawda: {
+      name: 'الطبعة السوداء', sw: ['#f5f2ea', '#151515', '#101010'], note: 'أسود فاخر بختم ذهبي، اللون الرئيسي للكتب',
+      v: { page: '#f5f2ea', ink: '#111111', mute: '#5a5650', accent: '#151515', gold: '#9a7b3f', rule: '#cfc8b4', cloth: '#101010', stamp: '#d4b46a', frame: 'thickthin',
+        body: '"Amiri"', head: '"Amiri"', titlefont: '"Aref Ruqaa Ink"', sub: '"Gulzar"', kufi: '"Reem Kufi"', coverfont: '"Katibeh"', chapfont: '"Aref Ruqaa Ink"', num: '"Amiri"', marg: '"Noto Naskh Arabic"',
+        titlesize: '46pt', chapsize: '48pt', headw: '700', bodysize: '12.7pt', substyle: 'normal' }
+    },
+    unnabiyya: {
       name: 'الطبعة العنّابية', sw: ['#f4efe3', '#6e1a2c', '#4a1220'], note: 'عنّابي داكن وذهب عتيق، كالطبعات الرسمية',
       v: { page: '#f4efe3', ink: '#1b1714', mute: '#6a5f52', accent: '#6e1a2c', gold: '#9a7b3f', rule: '#cfc3a6', cloth: '#4a1220', stamp: '#d6b66b', frame: 'thickthin',
         body: '"Amiri"', head: '"Amiri"', titlefont: '"Aref Ruqaa Ink"', sub: '"Gulzar"', kufi: '"Reem Kufi"', coverfont: '"Katibeh"', chapfont: '"Aref Ruqaa Ink"', num: '"Amiri"', marg: '"Noto Naskh Arabic"',
@@ -34,7 +40,7 @@
         titlesize: '40pt', chapsize: '46pt', headw: '700', bodysize: '12.7pt', substyle: 'normal' }
     }
   };
-  var DEFAULT_THEME = 'amiriyya';
+  var DEFAULT_THEME = 'sawda';
   function theme(id) { return THEMES[id] || THEMES[DEFAULT_THEME]; }
   function palette(id) { var v = theme(id).v; return { gold: v.gold, accent: v.accent }; }
 

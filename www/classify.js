@@ -157,7 +157,8 @@
     Object.keys(votes).forEach(function (id) { if (votes[id] > cv) { cv = votes[id]; custom = id; } });
     if (custom && cv + 1 >= bv) best = custom;
     var second = -1; ids.forEach(function (id) { if (id !== best && sc[id] > second) second = sc[id]; });
-    return { cat: best, topic: noteTopic, scores: sc, allTopics: all, currentTopic: topic, margin: (sc[best] !== undefined ? sc[best] : cv) - second };
+    var fit = !!(custom && best === custom) || (sc[best] !== undefined && sc[best] > (best === 'fawaid' ? 1 : 0));   // هل وُجدت إشارة حقيقية تناسب إحدى القوائم؟
+    return { cat: best, fit: fit, topic: noteTopic, scores: sc, allTopics: all, currentTopic: topic, margin: (sc[best] !== undefined ? sc[best] : cv) - second };
   }
 
   /* تعلّم: عند اختيار المستخدم فئة (أو نقله مادة إليها) تُحفظ كلمات المعلومة الدالة، وتُنقص من الفئة التي خرجت منها */
@@ -258,6 +259,79 @@
     if (!colon && tokens(n).length === 1 && listHits(n, cats).length) return plain;
     return null;
   }
+
+  /* ====== أنواع النصوص التي لها قوائم تُنشأ عند الحاجة ======
+     إذا بدأ النص (أو عنوان المربّع) بعلامة صريحة لنوع غير الأربعة الأصلية («مثال:» «تعريف:» «شروط…» «أنواع…» «دليل…» «سؤال…»)
+     فهو من ذلك النوع: يُوضع في قائمة بهذا الاسم إن وُجدت عند المستخدم، وإلا أُنشئت له قائمة. لا تُنشأ قائمة بلا نص يستحقها. */
+  var KINDS = [
+    { id: 'amthila', name: 'أمثلة', alias: 'امثله مثال', re: /^(?:و?من )?(?:ال)?(?:امثله|مثال)(?: |$)|^(?:و?علي سبيل المثال|كمثال|مثلا)(?: |$)/ },
+    { id: 'tarif', name: 'تعريفات', alias: 'تعريفات تعريف', re: /^(?:ال)?تعريف(?:ات)?(?: |$)|^(?:المراد|يقصد|المقصود|نعني) ب/ },
+    { id: 'shurut', name: 'شروط', alias: 'شروط شرط', re: /^(?:و?من )?(?:ال)?شرو?ط(?: |$)/ },
+    { id: 'anwa', name: 'أنواع وأقسام', alias: 'انواع اقسام نوع', re: /^(?:و?من )?(?:ال)?(?:انواع|اقسام)(?: |$)/ },
+    { id: 'adilla', name: 'أدلة', alias: 'ادله دليل', re: /^(?:و?من )?(?:ال)?(?:ادله|دليل)(?: |$)/ },
+    { id: 'asila', name: 'أسئلة وأجوبة', alias: 'اسيله سوال', re: /^(?:ال)?(?:اسيله|سوال)(?: |$)/ }
+  ];
+  KINDS.forEach(function (k) { k.alias = k.alias.split(' '); });
+  function detectKind(text) {
+    var n = norm(text); if (!n) return null;
+    for (var i = 0; i < KINDS.length; i++) if (KINDS[i].re.test(n)) return { id: KINDS[i].id, name: KINDS[i].name };
+    return null;
+  }
+  /* القائمة الموجودة عند المستخدم لهذا النوع (باسمها أو أحد مرادفاتها)، أو null */
+  function kindCatId(kind, cats) {
+    if (!kind) return null; var al = null;
+    for (var i = 0; i < KINDS.length; i++) if (KINDS[i].id === kind.id) al = KINDS[i].alias;
+    for (var c = 0; c < (cats || []).length; c++) {
+      var toks = tokens(norm(cats[c].name)).map(bare);
+      if (toks.some(function (t) { return al.indexOf(t) >= 0; })) return cats[c].id;
+    }
+    return null;
+  }
+
+
+  /* ====== قائمة جديدة تتعلق بالنص حين لا تناسبه أي قائمة ======
+     إن لم تكن هناك إشارة تناسب قوائم المستخدم (classify().fit === false) يُستخرج موضوع النص (مجالات معروفة، أو القرآن والحديث والفقه…،
+     أو أبرز كلمة فيه) وتُنشأ قائمة بهذا الاسم ويُصنَّف تحتها. وإن كانت عنده قائمة بهذا الموضوع استُعملت ولم تُكرَّر. */
+  var SUBJECTS = [
+    { id: 'dreams', name: 'تعبير الرؤى', re: /(?:^| )(?:ال)?(?:روي|رويا|منام|احلام|حلم)(?: |$)/ },
+    { id: 'worship', name: 'الصلاة والطهارة', re: /(?:^| )(?:ال)?(?:صلاه|وضوء|طهاره|سجود|ركوع|اذان|اقامه|قبله)(?: |$)/ },
+    { id: 'ibadat', name: 'العبادات', re: /(?:^| )(?:ال)?(?:صيام|صوم|زكاه|حج|عمره|رمضان|صدقه)(?: |$)/ },
+    { id: 'dhikr', name: 'الأذكار والأدعية', re: /(?:^| )(?:ال)?(?:ذكر|اذكار|دعاء|ادعيه|استغفار|تسبيح|تهليل)(?: |$)/ },
+    { id: 'tazkiya', name: 'التزكية والرقائق', re: /(?:^| )(?:ال)?(?:قلب|اخلاص|زهد|توبه|خشوع|رقائق|تزكيه|صبر|شكر|يقين|تقوي)(?: |$)/ },
+    { id: 'seerah', name: 'السيرة النبوية', re: /(?:^| )(?:ال)?(?:سيره|غزوه|هجره|صحابه|صحابي|خلفاء|مولد|بعثه)(?: |$)/ },
+    { id: 'language', name: 'اللغة والأدب', re: /(?:^| )(?:ال)?(?:شعر|قصيده|بيت|نحو|صرف|بلاغه|ادب|قافيه|عروض|اعراب)(?: |$)/ },
+    { id: 'health', name: 'الطب والصحة', re: /(?:^| )(?:ال)?(?:صحه|طب|مرض|علاج|دواء|غذاء|عافيه|جسم)(?: |$)/ },
+    { id: 'tech', name: 'التقنية والبرمجة', re: /(?:^| )(?:ال)?(?:برمجه|كود|تطبيق|حاسوب|شبكه|برنامج|بيانات|خوارزميه|موقع)(?: |$)/ },
+    { id: 'business', name: 'التجارة والإدارة', re: /(?:^| )(?:ال)?(?:تجاره|ادارة|مشروع|ربح|استثمار|تسويق|عميل|اعمال)(?: |$)/ },
+    { id: 'family', name: 'التربية والأسرة', re: /(?:^| )(?:ال)?(?:تربيه|طفل|اطفال|ابناء|اسره|زواج|زوج|تعليم|مدرسه)(?: |$)/ }
+  ];
+
+  var TOPIC_LIST = { quran: 'القرآن الكريم', hadith: 'الحديث الشريف', fiqh: 'الفقه', lugha: 'اللغة العربية', aqeeda: 'العقيدة', tarikh: 'التاريخ والسِّيَر' };
+  function nameTokens(name) { return tokens(norm(name)).map(bare).filter(function (w) { return w.length >= 3 && !STOP[w]; }); }
+  function catByTopicName(name, cats) {
+    var want = nameTokens(name); if (!want.length) return null;
+    for (var i = 0; i < (cats || []).length; i++) { var have = nameTokens(cats[i].name); if (have.some(function (w) { return want.indexOf(w) >= 0; })) return cats[i].id; }
+    return null;
+  }
+  function suggestList(text, cats) {
+    var n = norm(text); if (!n || tokens(n).length < 2) return null;
+    var best = null, bn = 0;
+    SUBJECTS.forEach(function (s) { var c = count(new RegExp(s.re.source, 'g'), n); if (c > bn) { bn = c; best = s.name; } });
+    var ts = topicScores(n); Object.keys(ts).forEach(function (t) { if (TOPIC_LIST[t] && ts[t] > bn) { bn = ts[t]; best = TOPIC_LIST[t]; } });
+    var name = best;
+    if (!name) {                                            // أبرز كلمة: أول كلمة دالة طولها 4 أحرف فأكثر، بصورتها المكتوبة
+      var toks = String(text).replace(/[\u064B-\u065F\u0670\u0640]/g, '').split(/[^\u0621-\u064A]+/);
+      for (var i = 0; i < toks.length && !name; i++) {
+        var ks = keys(norm(toks[i])); if (!ks.length || ks[0].length < 4) continue;
+        name = toks[i].replace(/^(?:وال|فال|بال|كال|لل)(?=.{3,})/, function (m) { return m === 'لل' ? 'ال' : 'ال'; });
+        name = name.replace(/^(?:و|ف|ب|ك|ل)(?=ال)/, '');
+      }
+    }
+    if (!name) return null;
+    var id = catByTopicName(name, cats);
+    return id ? { id: id } : { name: name };
+  }
+
   function parse(text, cats) {
     var raw = String(text || '').replace(/\r/g, '').trim();
     if (!raw) return [];
@@ -308,6 +382,6 @@
   }
   function split(text, cats) { return parse(text, cats).map(function (x) { return x.text; }); }
 
-  var api = { norm: norm, stem: stem, keys: keys, parse: parse, split: split, classify: classify, learn: learn, topicScores: topicScores, topicOf: topicOf, DEFAULTS: DEFAULTS, template: template, TOPICS: TOPICS.map(function (t) { return { id: t.id, name: t.name }; }) };
+  var api = { norm: norm, stem: stem, keys: keys, detectKind: detectKind, kindCatId: kindCatId, KINDS: KINDS, suggestList: suggestList, SUBJECTS: SUBJECTS, parse: parse, split: split, classify: classify, learn: learn, topicScores: topicScores, topicOf: topicOf, DEFAULTS: DEFAULTS, template: template, TOPICS: TOPICS.map(function (t) { return { id: t.id, name: t.name }; }) };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Classify = api;
 })(typeof window !== 'undefined' ? window : globalThis);

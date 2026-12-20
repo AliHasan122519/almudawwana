@@ -54,8 +54,8 @@ const odd = K.suggestTitles(mk(['الحديقة جميلة', 'الورد يحت�
 T('مجال مجهول: اسم صحيح البنية', / في /.test(odd) && odd.length > 8, odd);
 
 // التصاميم
-T('أربع طبعات بألوان رسمية هادئة وخطوط', Object.keys(S.THEMES).length === 4 && Object.keys(S.THEMES).every(id => S.THEMES[id].v.accent && S.THEMES[id].v.body && S.THEMES[id].sw.length === 3));
-T('متغيرات وقواعد الطباعة', S.rootVars('khadra').includes('--bk-accent:#1d4d3b') && S.css().includes('@page body') && S.rootVars('غير موجود').includes('--bk-accent:#6e1a2c'));
+T('خمس طبعات أولها السوداء الرئيسية بألوان رسمية هادئة وخطوط', Object.keys(S.THEMES).length === 5 && Object.keys(S.THEMES)[0] === 'sawda' && S.DEFAULT_THEME === 'sawda' && Object.keys(S.THEMES).every(id => S.THEMES[id].v.accent && S.THEMES[id].v.body && S.THEMES[id].sw.length === 3));
+T('متغيرات وقواعد الطباعة', S.rootVars('khadra').includes('--bk-accent:#1d4d3b') && S.css().includes('@page body') && S.rootVars('غير موجود').includes('--bk-cloth:#101010') && S.rootVars('amiriyya').includes('--bk-cloth:#101010'));
 
 function hsl(h) { const n = parseInt(h.slice(1), 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn; return { l, s: d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1)) }; }
 T('ألوان العناوين والغلاف داكنة هادئة لا فاقعة', Object.values(S.THEMES).every(th => ['accent', 'cloth', 'ink'].every(k => { const x = hsl(th.v[k]); return x.l < 0.34 && x.s < 0.62; })), JSON.stringify(Object.keys(S.THEMES).map(id => ['accent', 'cloth'].map(k => hsl(S.THEMES[id].v[k])))));

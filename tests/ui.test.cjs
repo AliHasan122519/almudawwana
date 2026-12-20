@@ -92,17 +92,20 @@ let ok = 0, bad = 0; const check = (name, cond) => { console.log((cond ? 'OK   '
   await p.screenshot({ path: path.resolve(__dirname, '../shots/complete.png') });
   await p.goBack(); await p.waitForTimeout(250);
   await p.click('#toast .toast-act').catch(() => {}); await p.fill('#note', '');
+  // زرّا الكتاب والمكتبة في الصف العلوي كباقي الأزرار
+  check('زرّا الكتاب والمكتبة في الصف العلوي', await p.evaluate(() => ['theme', 'add-cat', 'backup', 'book', 'library'].every((id) => { const r = document.getElementById(id).getBoundingClientRect(); return r.top < 70 && r.width > 30 && r.width < 60; })) && (await p.$$('.book-row, .book-btn')).length === 0);
   // الكتاب: غلاف وأبواب وفهارس، واسم بليغ تلقائي
   await p.click('#book'); await p.waitForFunction(() => document.querySelectorAll('.book-host .pagedjs_page').length > 5, null, { timeout: 20000 });
   await p.waitForTimeout(400);
   const bkInfo = await p.evaluate(() => ({ pages: document.querySelectorAll('.book-host .pagedjs_page').length, title: document.querySelector('.cover-title') && document.querySelector('.cover-title').textContent, veil: document.querySelector('.book-veil').hidden, bar: document.querySelector('.book-ttl').textContent, toc: !!document.querySelector('#toc'), chapters: document.querySelectorAll('.chap-title').length }));
   check('الكتاب يُخرَج إلى صفحات', bkInfo.pages > 8 && bkInfo.veil && bkInfo.toc && bkInfo.chapters >= 4);
   check('اسم بليغ تلقائي لا «كتابي»', bkInfo.title && bkInfo.title !== 'كتابي' && / في /.test(bkInfo.title) && bkInfo.bar.includes(bkInfo.title));
+  check('الكتاب الافتراضي أسود: غلاف وعناوين', await p.evaluate(() => { const cs = getComputedStyle(document.querySelector('.cover')); return getComputedStyle(document.documentElement).getPropertyValue('--bk-cloth').trim() === '#101010' && cs.backgroundColor === 'rgb(16, 16, 16)' && getComputedStyle(document.documentElement).getPropertyValue('--bk-accent').trim() === '#151515'; }));
   await p.screenshot({ path: path.resolve(__dirname, '../shots/book-view.png') });
   await p.click('button[aria-label="تصميم الكتاب"]'); await p.waitForTimeout(200);
   check('اقتراحات أسماء في الإعدادات', (await p.$$('.dlg .sugg-chip')).length === 4);
   const firstSugg = await p.textContent('.dlg .sugg-chip'); await p.click('.dlg .sugg-chip:nth-of-type(2)');
-  await p.click('.dlg .theme-chip:nth-child(2)'); await p.click('.dlg .go'); await p.waitForFunction(() => document.querySelector('.book-veil').hidden, null, { timeout: 20000 }); await p.waitForTimeout(400);
+  await p.click('.dlg .theme-chip:nth-child(3)'); await p.click('.dlg .go'); await p.waitForFunction(() => document.querySelector('.book-veil').hidden, null, { timeout: 20000 }); await p.waitForTimeout(400);
   check('الاسم والتصميم يُطبَّقان', await p.evaluate(() => { const t = document.querySelector('.cover-title').textContent; return t.length > 8 && getComputedStyle(document.documentElement).getPropertyValue('--bk-accent').trim() === '#1d4d3b'; }));
   await p.goBack(); await p.waitForTimeout(300);
   check('إغلاق الكتاب ينظّف الصفحة', (await p.$$('.pagedjs_page')).length === 0);
@@ -149,6 +152,31 @@ let ok = 0, bad = 0; const check = (name, cond) => { console.log((cond ? 'OK   '
   await p.evaluate(() => window.__open()); await p.waitForTimeout(300);
   check('بعد التنزيل: «جارٍ التحديث…» ويُستدعى التفعيل', (await p.textContent('.dlg')).includes('جارٍ التحديث') && (await p.evaluate(() => window.__calls.filter((c) => c[0] === 'ota.apply').length)) === 1);
   await reopen({ 'mdw-update-repo': null, 't-mode': null }); await p.waitForTimeout(1000);
+  // قائمة جديدة تُنشأ تلقائيًا عند الحاجة (مثال) ولا تُنشأ بلا نص، وتُعاد للاستعمال، ويحذفها التراجع
+  const cats0 = (await names()).length;
+  await p.fill('#note', 'مثال: إذا اجتمع الحلال والحرام غلب الحرام'); await p.click('#plus'); await p.waitForTimeout(250);
+  check('«مثال:» ينشئ قائمة «أمثلة» ويضع المعلومة فيها', (await names()).length === cats0 + 1 && (await names()).includes('أمثلة') && (await p.textContent('#toast')).includes('أمثلة'));
+  await p.fill('#note', 'ومن الأمثلة أيضًا: الضرر يزال'); await p.click('#plus'); await p.waitForTimeout(250);
+  check('المثال الثاني يذهب إلى القائمة نفسها بلا تكرار', (await names()).filter((x) => x === 'أمثلة').length === 1 && (await names()).length === cats0 + 1);
+  await p.fill('#note', 'عدد أجزاء القرآن 30 جزءا'); await p.click('#plus'); await p.waitForTimeout(250);
+  check('نص عادي لا ينشئ قائمة جديدة', (await names()).length === cats0 + 1);
+  await p.fill('#note', 'الحديقة جميلة في الربيع'); await p.click('#plus'); await p.waitForTimeout(250);
+  check('نص لا تناسبه قائمة: تُنشأ قائمة بموضوعه ويُصنَّف تحتها', (await names()).includes('الحديقة') && (await names()).length === cats0 + 2 && (await p.textContent('#toast')).includes('الحديقة'));
+  await p.fill('#note', 'الحديقة تحتاج ماء وشمسا'); await p.click('#plus'); await p.waitForTimeout(250);
+  check('نص آخر عن الموضوع نفسه يذهب إلى القائمة نفسها', (await names()).filter((x) => x === 'الحديقة').length === 1 && (await names()).length === cats0 + 2);
+  await p.fill('#note', 'تعريف الصبر: حبس النفس على الطاعة\nشروط الصلاة تسعة'); await p.click('#plus'); await p.waitForTimeout(300);
+  check('نص طويل بنوعين: تُنشأ القائمتان اللازمتان فقط', (await names()).includes('تعريفات') && (await names()).includes('شروط') && (await names()).length === cats0 + 4 && (await p.textContent('#toast')).includes('أُنشئت قوائم'));
+  await p.click('#toast .toast-act'); await p.waitForTimeout(250);
+  check('التراجع يحذف القوائم التي أنشأتها تلك الإضافة', !(await names()).includes('تعريفات') && !(await names()).includes('شروط') && (await names()).includes('أمثلة'));
+  await p.fill('#note', '');
+  // نظّف القائمة التجريبية كي لا تتأثر بقية الاختبارات
+  for (let k = 0; k < 2; k++) {
+    await p.click('#cats button:last-child'); await p.waitForTimeout(250);
+    await p.click('.panel-head button[aria-label="حذف القائمة"]'); await p.waitForTimeout(150); await p.click('.dlg .go'); await p.waitForTimeout(400);
+  }
+  await p.click('#cats button:nth-child(1)'); await p.waitForTimeout(250);
+  await p.click('.note-tools button:last-child'); await p.waitForTimeout(150); await p.click('.dlg .go'); await p.waitForTimeout(250);
+  await p.goBack(); await p.waitForTimeout(250);
   // قائمة جديدة
   await p.click('#add-cat'); await p.fill('.dlg input', 'تجويد'); await p.press('.dlg input', 'Enter'); await p.waitForTimeout(250);
   check('قائمة جديدة', (await names()).includes('تجويد') && (await p.$$('.dlg')).length === 0);

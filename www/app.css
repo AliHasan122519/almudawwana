@@ -1,7 +1,9 @@
 /* المدونة — ما يُضاف إلى تصميم styles.css */
 .add-cat { inset-inline-end: 3.8rem; }
 .backup-btn { inset-inline-end: 6.85rem; }
-.update-btn { inset-inline-end: 9.9rem; }
+.book-top { inset-inline-end: 9.9rem; }
+.lib-top { inset-inline-end: 12.95rem; }
+.update-btn { inset-inline-end: 16rem; }
 .update-btn[hidden] { display: none; }
 .has-update::after { content: ''; position: absolute; top: .3rem; inset-inline-end: .3rem; width: .75rem; height: .75rem; border-radius: 50%; background: #e0523d; border: 2px solid var(--background); }
 .dlg .dlg-note { text-align: center; font-size: .95rem; line-height: 1.8; color: var(--muted-foreground); overflow-wrap: anywhere; }
@@ -60,10 +62,6 @@ html[data-theme="dark"] .note { background: color-mix(in oklch, var(--card) 90%,
 .note-orig { justify-self: start; padding: 0; font-size: .8rem; color: var(--muted-foreground); text-decoration: underline; background: none; }
 
 /* كتابي */
-.book-btn { display: flex; align-items: center; gap: .9rem; width: 100%; margin: 0; padding: .9rem 1.1rem; border-radius: 1.1rem; text-align: start; color: #f3e3b3; background: linear-gradient(135deg, #0b3b30, #145a48 60%, #0b3b30); border: 1px solid #c9a24a; box-shadow: 0 6px 18px -10px rgba(0, 0, 0, .6), inset 0 0 0 3px rgba(201, 162, 74, .18); }
-.book-btn svg { flex: none; color: #e3c27a; }
-.book-btn-t { display: grid; gap: .1rem; } .book-btn-t b { font-size: 1.2rem; } .book-btn-t small { font-size: .82rem; color: #cfe0d6; opacity: .9; }
-.book-btn:active { transform: scale(.985); }
 .book-back { position: fixed; inset: 0; z-index: 130; display: flex; flex-direction: column; background: #4a4a4a; }
 .book-bar { display: flex; align-items: center; gap: .45rem; padding: calc(env(safe-area-inset-top, 0px) + .5rem) .7rem .55rem; background: var(--background); border-bottom: 1px solid color-mix(in oklch, var(--gold) 40%, var(--border)); }
 .book-ttl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.05rem; color: var(--foreground); }
@@ -101,7 +99,6 @@ html[data-theme="dark"] .note { background: color-mix(in oklch, var(--card) 90%,
 .sugg-chip { padding: .5rem .8rem; border-radius: .8rem; text-align: start; font-size: .95rem; color: var(--foreground); border: 1px dashed color-mix(in oklch, var(--gold) 45%, var(--border)); background: color-mix(in oklch, var(--card) 70%, transparent); }
 .sugg-chip:active { background: color-mix(in oklch, var(--gold) 18%, var(--card)); }
 
-.book-row { display: flex; gap: .6rem; margin: 0 0 1.1rem; } .book-row #book { flex: 1 1 auto; min-width: 0; } .book-row .lib-btn { flex: 0 0 auto; width: auto; padding-inline: .9rem; }
 .lib-back { position: fixed; inset: 0; z-index: 125; display: flex; flex-direction: column; background: var(--background); }
 .lib-grid { flex: 1; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 1.1rem .9rem; padding: 1rem; align-content: start; }
 .lib-card { display: grid; gap: .45rem; text-align: center; color: var(--foreground); background: none; padding: 0; }

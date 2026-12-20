@@ -140,23 +140,38 @@
     // نص طويل بمعلومات متعددة أو فيه عناوين (ولم يختر المستخدم قائمة): كل معلومة إلى قائمتها والعناوين تُحذف
     if (!(chosen && cat(chosen))) { var parts = C.parse(text, state.cats); if (parts.length > 1 || (parts[0] && (parts[0].text !== text || parts[0].hint || parts[0].head))) { addMany(text, parts); return; } }
     var r = C.classify(text, state.cats, { topics: state.topics, notes: state.notes });
-    var target = chosen && cat(chosen) ? chosen : r.cat;
+    var created1 = [], kd1 = (chosen && cat(chosen)) ? null : C.detectKind(text);
+    var target = chosen && cat(chosen) ? chosen : kd1 ? kindList(kd1, created1) : (!r.fit && subjectList(text, created1)) || r.cat;
     if (chosen) C.learn(cat(chosen), text, chosen !== r.cat ? cat(r.cat) : null);
     state.topics = r.allTopics;
     state.notes.unshift({ id: uid(), cat: target, text: text, ts: Date.now(), topic: r.topic || null });
-    renderCats(); if (save()) toast('أُضيفت إلى ' + cat(target).name);
+    renderCats(); if (save()) toast('أُضيفت إلى ' + cat(target).name + (created1.length ? ' · أُنشئت قائمة جديدة' : ''));
     note.value = ''; grow(); note.blur(); setChosen(null);
   });
 
 
+  /* نوع النص (مثال/تعريف/شروط/أنواع/أدلة/أسئلة): قائمته الموجودة، وإلا تُنشأ قائمة جديدة (وتُسجَّل في created) */
+  function kindList(kd, created) {
+    var id = C.kindCatId(kd, state.cats); if (id) return id;
+    var c = { id: 'c' + uid(), name: kd.name, builtin: false, kw: {}, auto: true }; state.cats.push(c); created.push(c); return c.id;
+  }
+
+  /* لا قائمة تناسب النص: قائمة بموضوعه (الموجودة إن وُجدت وإلا تُنشأ) */
+  function subjectList(text, created) {
+    var sg = C.suggestList(text, state.cats); if (!sg) return null;
+    if (sg.id) return sg.id;
+    var c = { id: 'c' + uid(), name: sg.name, builtin: false, kw: {}, auto: true }; state.cats.push(c); created.push(c); return c.id;
+  }
+
   /* إضافة نص طويل: يُقسَّم إلى معلومات (بلا العناوين)، وتُصنَّف كل معلومة وحدها (أو بحسب عنوانها)، مع «تراجع» */
   function addMany(text, parts) {
-    var prevTopics = JSON.parse(JSON.stringify(state.topics)), made = [], counts = {}, ts = Date.now();
+    var prevTopics = JSON.parse(JSON.stringify(state.topics)), made = [], counts = {}, ts = Date.now(), created = [];
     parts.forEach(function (part, i) {
       var full = part.head ? part.head + '\n' + part.text : part.text;
       var r = C.classify(full, state.cats, { topics: state.topics, notes: made.concat(state.notes) });
       state.topics = r.allTopics;
-      var to = part.hint && cat(part.hint) ? part.hint : r.cat;
+      var kd = part.hint && cat(part.hint) ? null : C.detectKind(part.head || part.text);
+      var to = part.hint && cat(part.hint) ? part.hint : kd ? kindList(kd, created) : (!r.fit && subjectList(part.head ? part.head + '\n' + part.text : part.text, created)) || r.cat;
       var nn = { id: uid(), cat: to, text: part.text, ts: ts + (parts.length - i), topic: r.topic || null }; if (part.head) nn.head = part.head; if (part.raw) nn.raw = part.raw; made.push(nn);
       counts[to] = (counts[to] || 0) + 1;
     });
@@ -165,9 +180,12 @@
     note.value = ''; grow(); note.blur(); setChosen(null);
     var summary = Object.keys(counts).map(function (id) { return cat(id).name + ' ' + counts[id]; }).join('، ');
     var msg = parts.length > 1 ? 'قُسّم النص إلى ' + parts.length + ' معلومات: ' + summary : 'أُضيفت إلى ' + summary.replace(/ 1$/, '');
+    if (created.length) msg += ' · أُنشئت ' + (created.length > 1 ? 'قوائم: ' : 'قائمة ') + created.map(function (c) { return '«' + c.name + '»'; }).join('، ');
     if (ok) toast(msg, { label: 'تراجع', fn: function () {
       var ids = {}; made.forEach(function (m) { ids[m.id] = 1; });
-      state.notes = state.notes.filter(function (n) { return !ids[n.id]; }); state.topics = prevTopics; save(); renderCats();
+      state.notes = state.notes.filter(function (n) { return !ids[n.id]; }); state.topics = prevTopics;
+      state.cats = state.cats.filter(function (c) { return created.indexOf(c) < 0 || state.notes.some(function (n) { return n.cat === c.id; }); });   // القوائم التي أنشأتها هذه الإضافة تُحذف عند التراجع
+      save(); renderCats();
       note.value = text; grow(); note.focus();
     } });
   }
@@ -579,7 +597,7 @@
   $('library').addEventListener('click', openLibrary);
 
   window.__paintBook = paintBookBtn; paintBookBtn(); paintBlog();
-  function paintBookBtn() { var n = state.notes.length; var k = store.blogs.length; $('lib-sub').textContent = k === 1 ? 'كتابي الوحيد' : k + ' كتب'; $('book-sub').textContent = n ? 'كل ما دوّنته (' + n + ') في كتاب مرتّب' : 'يتكوّن من معلوماتك بعد أن تدوّن'; }
+  function paintBookBtn() { /* أزرار الكتاب والمكتبة في الصف العلوي: أيقونات ثابتة بلا نص */ }
 
   /* ---------- الوضع الداكن/الفاتح ---------- */
   var root = document.documentElement, sun = $('ic-sun'), moon = $('ic-moon');
