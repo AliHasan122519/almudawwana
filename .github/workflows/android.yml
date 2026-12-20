@@ -7,7 +7,7 @@ name: Build and publish updates
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md']
+    paths-ignore: ['**.md', 'dist/**']
   workflow_dispatch:
 
 permissions:
