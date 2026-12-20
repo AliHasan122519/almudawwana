@@ -25,7 +25,7 @@
     if (!model.entries.length) return Promise.reject(new Error('EMPTY'));
     themeStyle(set.theme);
     var sg = BC.suggestTitles(model, set.blogName || set.nbName || '', set.seed || 0)[0] || {};
-    var title = (set.title || '').trim() || sg.title || 'كتابي';
+    var title = (set.title || '').trim() || sg.title || 'كتاب';
     var html = BC.render(model, { title: title, sub: sg.sub, author: set.author, nbName: set.blogName || set.nbName || '' });
     host.textContent = '';
     var src = document.createElement('div'); src.className = 'bk'; src.setAttribute('dir', 'rtl'); src.setAttribute('lang', 'ar'); src.innerHTML = html;

@@ -269,6 +269,7 @@
     { id: 'shurut', name: 'شروط', alias: 'شروط شرط', re: /^(?:و?من )?(?:ال)?شرو?ط(?: |$)/ },
     { id: 'anwa', name: 'أنواع وأقسام', alias: 'انواع اقسام نوع', re: /^(?:و?من )?(?:ال)?(?:انواع|اقسام)(?: |$)/ },
     { id: 'adilla', name: 'أدلة', alias: 'ادله دليل', re: /^(?:و?من )?(?:ال)?(?:ادله|دليل)(?: |$)/ },
+    { id: 'duaa', name: 'أذكار وأدعية', alias: 'اذكار دعاء ادعيه', re: /^(?:اللهم|ربنا|يا رب|ربي|رب اغفر|رب اجعل|رب هب)(?: |$)/ },
     { id: 'hawamish', name: 'هوامش وتعليقات', alias: 'هوامش هامش حاشيه حواشي تعليق تعليقات', re: /^(?:ال)?(?:هامش|هوامش|حاشيه|حواشي|تعليق|تعليقات)(?: |$)/ },
     { id: 'tanbihat', name: 'تنبيهات', alias: 'تنبيهات تنبيه', re: /^(?:ال)?تنبيه(?:ات)?(?: |$)/ },
     { id: 'masail', name: 'مسائل', alias: 'مسائل مساله', re: /^(?:ال)?(?:مساله|مسائل)(?: |$)/ },
@@ -298,22 +299,53 @@
 
 
   /* ====== قائمة جديدة تتعلق بالنص حين لا تناسبه أي قائمة ======
-     إن لم تكن هناك إشارة تناسب قوائم المستخدم (classify().fit === false) يُستخرج موضوع النص (مجالات معروفة، أو القرآن والحديث والفقه…،
-     أو أبرز كلمة فيه) وتُنشأ قائمة بهذا الاسم ويُصنَّف تحتها. وإن كانت عنده قائمة بهذا الموضوع استُعملت ولم تُكرَّر. */
+     لا حصر في المواضيع ولا في الألفاظ. يُستدلّ على موضوع النص بثلاث طبقات:
+       ١) شكل النص نفسه (بيت شعر بصدر وعجز أو قافية، آية بين ﴿﴾، حديث بسنده، دعاء) دون الاعتماد على مفردات؛
+       ٢) معجم واسع لعشرات المجالات (الشعر، الطب، الطبخ، الاقتصاد، القانون، الفلك، الفن، الزراعة…) يُوزَن بعدد الألفاظ الدالة المختلفة؛
+       ٣) ما لا يُعرف: أبرز كلمة في النص (بميزان التكرار والموضع والطول، مع استبعاد الأفعال والألفاظ العامة) تسمّي القائمة.
+     وإن وُجدت عند المستخدم قائمة بالموضوع نفسه استُعملت ولم تُكرَّر. */
+  function subj(id, name, words) {
+    var ws = words.split(' ').filter(Boolean).map(function (w) { return norm(w); }).filter(Boolean);
+    var alt = ws.join('|');
+    return { id: id, name: name, words: ws, re: new RegExp('(?:^| )(?:وال|فال|بال|كال|لل|ال|و|ف|ب|ل|ك)?(?:' + alt + ')(?:ه|ها|هم|ات|ون|ين|ان|ي|يه)?(?= |$)') };
+  }
   var SUBJECTS = [
-    { id: 'dreams', name: 'تعبير الرؤى', re: /(?:^| )(?:ال)?(?:روي|رويا|منام|احلام|حلم)(?: |$)/ },
-    { id: 'worship', name: 'الصلاة والطهارة', re: /(?:^| )(?:ال)?(?:صلاه|وضوء|طهاره|سجود|ركوع|اذان|اقامه|قبله)(?: |$)/ },
-    { id: 'ibadat', name: 'العبادات', re: /(?:^| )(?:ال)?(?:صيام|صوم|زكاه|حج|عمره|رمضان|صدقه)(?: |$)/ },
-    { id: 'dhikr', name: 'الأذكار والأدعية', re: /(?:^| )(?:ال)?(?:ذكر|اذكار|دعاء|ادعيه|استغفار|تسبيح|تهليل)(?: |$)/ },
-    { id: 'tazkiya', name: 'التزكية والرقائق', re: /(?:^| )(?:ال)?(?:قلب|اخلاص|زهد|توبه|خشوع|رقائق|تزكيه|صبر|شكر|يقين|تقوي)(?: |$)/ },
-    { id: 'seerah', name: 'السيرة النبوية', re: /(?:^| )(?:ال)?(?:سيره|غزوه|هجره|صحابه|صحابي|خلفاء|مولد|بعثه)(?: |$)/ },
-    { id: 'language', name: 'اللغة والأدب', re: /(?:^| )(?:ال)?(?:شعر|قصيده|بيت|نحو|صرف|بلاغه|ادب|قافيه|عروض|اعراب)(?: |$)/ },
-    { id: 'health', name: 'الطب والصحة', re: /(?:^| )(?:ال)?(?:صحه|طب|مرض|علاج|دواء|غذاء|عافيه|جسم)(?: |$)/ },
-    { id: 'tech', name: 'التقنية والبرمجة', re: /(?:^| )(?:ال)?(?:برمجه|كود|تطبيق|حاسوب|شبكه|برنامج|بيانات|خوارزميه|موقع)(?: |$)/ },
-    { id: 'business', name: 'التجارة والإدارة', re: /(?:^| )(?:ال)?(?:تجاره|ادارة|مشروع|ربح|استثمار|تسويق|عميل|اعمال)(?: |$)/ },
-    { id: 'family', name: 'التربية والأسرة', re: /(?:^| )(?:ال)?(?:تربيه|طفل|اطفال|ابناء|اسره|زواج|زوج|تعليم|مدرسه)(?: |$)/ }
+    subj('dreams', 'تعبير الرؤى', 'روي رويا منام احلام حلم رائي المعبر'),
+    subj('worship', 'الصلاة والطهارة', 'صلاه وضوء طهاره سجود ركوع اذان اقامه قبله تيمم غسل نجاسه جماعه'),
+    subj('ibadat', 'العبادات', 'صيام صوم زكاه حج عمره رمضان صدقه كفاره فطره'),
+    subj('dhikr', 'الأذكار والأدعية', 'ذكر اذكار دعاء ادعيه استغفار تسبيح تهليل تكبير'),
+    subj('tazkiya', 'التزكية والرقائق', 'قلب اخلاص زهد توبه خشوع رقائق تزكيه صبر شكر يقين تقوي ورع رجاء خوف'),
+    subj('seerah', 'السيرة النبوية', 'سيره غزوه هجره صحابه صحابي خلفاء مولد بعثه شمائل'),
+    subj('language', 'اللغة والأدب', 'نحو صرف بلاغه ادب قافيه عروض اعراب مبتدا خبر فاعل مفعول لغه معجم'),
+    subj('poetry', 'الشعر والقصائد', 'شعر قصيده قصائد بيت ابيات شاعر شعراء ديوان غزل رثاء هجاء مدح نظم منظومه قوافي بحر'),
+    subj('prose', 'الأدب والنثر', 'روايه رواي مقال مقاله خاطره قصه قصيره اسلوب سجع مقامه كاتب نثر'),
+    subj('proverbs', 'الأمثال والحكم', 'مثل امثال حكمه حكم مقوله سائر شعار'),
+    subj('health', 'الطب والصحة', 'صحه طب مرض علاج دواء عافيه جسم الم وجع طبيب مستشفي عمليه فحص تحليل ضغط سكري قلب علاجات اعراض'),
+    subj('food', 'الطبخ والأطعمة', 'طبخ طعام وصفه مقادير طبق خبز لحم ارز سلطه حلوي شاي قهوه تتبيل مطبخ وجبه عجين شوربه'),
+    subj('sport', 'الرياضة واللياقة', 'رياضه تمرين لياقه كره مباراه لاعب جري سباحه عضلات تمارين فريق بطوله'),
+    subj('tech', 'التقنية والبرمجة', 'برمجه كود تطبيق حاسوب شبكه برنامج بيانات خوارزميه موقع انترنت جوال هاتف خادم سيرفر ذكاء اصطناعي نظام تشغيل متصفح'),
+    subj('business', 'التجارة والإدارة', 'تجاره ادارة مشروع ربح استثمار تسويق عميل اعمال شركه موظف مدير مبيعات'),
+    subj('economy', 'الاقتصاد والمال', 'اقتصاد مال سوق سهم اسهم بنك ميزانيه تضخم عمله ريال دولار دين قرض فائده راتب ادخار'),
+    subj('law', 'القانون والأنظمة', 'قانون نظام لائحه محكمه قاضي دعوي عقد حقوق قضيه محامي تشريع مرافعه'),
+    subj('politics', 'السياسة والحكم', 'سياسه حكومه دوله وزير حرب سلام معاهده ملك دستور انتخابات برلمان رئيس حكم'),
+    subj('geo', 'الجغرافيا والسفر', 'جغرافيا دوله مدينه سفر رحله جبل بحر نهر خريطه سياحه فندق مطار قاره عاصمه'),
+    subj('science', 'العلوم الطبيعية', 'فيزياء كيمياء احياء خليه ذره طاقه جاذبيه معادله تفاعل مختبر عنصر جزيء'),
+    subj('space', 'الفلك والكون', 'فلك نجم كوكب مجره قمر شمس كون مجرات مدار كسوف خسوف'),
+    subj('math', 'الرياضيات', 'رياضيات جمع طرح ضرب قسمه هندسه جبر مثلث دائره نسبه احتمال مربع متوسط'),
+    subj('philosophy', 'الفلسفة والمنطق', 'فلسفه منطق فيلسوف وجود عقل معرفه مغالطه برهان جدل'),
+    subj('psychology', 'علم النفس والسلوك', 'نفسي نفسيه سلوك مشاعر قلق اكتئاب ثقه تفكير عادات تحفيز طموح انفعال شخصيه'),
+    subj('selfdev', 'التطوير الذاتي والإنتاجية', 'وقت انتاجيه هدف اهداف تنظيم عاده نجاح قياده مهاره تخطيط تركيز'),
+    subj('family', 'التربية والأسرة', 'تربيه طفل اطفال ابناء اسره زواج زوج تعليم مدرسه ام اب والد بنات'),
+    subj('social', 'العلاقات والأخلاق', 'صداقه صديق علاقه جار صله رحم اخلاق معامله ادب احترام خلق كرم'),
+    subj('arts', 'الفنون والتصميم', 'فن رسم لوحه تصميم خط خطاط الوان موسيقي تصوير فيلم مسرح ريشه فنان'),
+    subj('architecture', 'العمارة والبناء', 'عماره بناء مبني اسمنت ديكور مخطط مهندس مدني سقف جدار'),
+    subj('cars', 'السيارات والمركبات', 'سياره محرك زيت اطار صيانه سرعه ميكانيكي مركبه دراجه'),
+    subj('farming', 'الزراعة والنبات', 'زراعه نبات شجره زهره زهور بذره بذور سماد تربه ري حديقه مزرعه حصاد ثمار'),
+    subj('animals', 'الحيوان والطبيعة', 'حيوان حيوانات طير طيور فصيله بيئه طبيعه غابه حشره سمك'),
+    subj('languages', 'اللغات والترجمة', 'ترجمه انجليزي انجليزيه فرنسي مفردات لهجه نطق'),
+    subj('history', 'التاريخ والحضارات', 'حضاره امبراطوريه عصر قرن معركه فتح دوله اموي عباسي اندلس سلطان'),
+    subj('media', 'الإعلام والكتابة', 'اعلام صحافه خبر اذاعه جريده قناه مقابله نشر كتاب مكتبه تاليف')
   ];
-
   var TOPIC_LIST = { quran: 'القرآن الكريم', hadith: 'الحديث الشريف', fiqh: 'الفقه', lugha: 'اللغة العربية', aqeeda: 'العقيدة', tarikh: 'التاريخ والسِّيَر' };
   function nameTokens(name) { return tokens(norm(name)).map(bare).filter(function (w) { return w.length >= 3 && !STOP[w]; }); }
   function catByTopicName(name, cats) {
@@ -321,19 +353,60 @@
     for (var i = 0; i < (cats || []).length; i++) { var have = nameTokens(cats[i].name); if (have.some(function (w) { return want.indexOf(w) >= 0; })) return cats[i].id; }
     return null;
   }
+
+  /* شكل النص: بيت شعر (صدر وعجز في سطر، أو أسطر متقاربة بقافية واحدة)، آية بين ﴿﴾، حديث بإسناده */
+  function lastLetter(l) { var n = norm(l).replace(/\s+/g, ''); var c = n.charAt(n.length - 1); return c === 'ه' ? 'ه' : c; }
+  function wcount(s) { return String(s).split(/\s+/).filter(Boolean).length; }
+  function looksPoetry(text) {
+    var lines = String(text || '').split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean);
+    if (!lines.length || lines.length > 40) return false;
+    var cut = 0, i, h;
+    lines.forEach(function (l) {
+      h = l.split(/\s*(?:\.{2,}|\u2026|\*|\u2014|\u2013|\s-\s|\s{3,}|\u061B)\s*/);
+      if (h.length === 2 && wcount(h[0]) >= 2 && wcount(h[1]) >= 2 && wcount(h[0]) <= 9 && wcount(h[1]) <= 9 && Math.abs(h[0].length - h[1].length) / Math.max(h[0].length, h[1].length) < 0.35) cut++;
+    });
+    if (cut >= 1 && cut >= lines.length * 0.6) return true;                                   // بيت واحد أو أكثر بصدر وعجز
+    if (lines.length >= 3 && lines.length <= 20) {                                             // أسطر قصيرة متقاربة تنتهي بحرف واحد
+      var ends = {}, best = 0, okLen = lines.every(function (l) { var w = wcount(l); return w >= 2 && w <= 10 && !/[.!?؟]$/.test(l); });
+      lines.forEach(function (l) { var e = lastLetter(l); ends[e] = (ends[e] || 0) + 1; if (ends[e] > best) best = ends[e]; });
+      if (okLen && best >= Math.ceil(lines.length * 0.75)) return true;
+    }
+    return false;
+  }
+  function genreName(text) {
+    var t = String(text || '');
+    if (looksPoetry(t)) return 'الشعر والقصائد';
+    var verse = t.match(/\uFD3F[^\uFD3E\uFD3F]{3,}\uFD3E/g);
+    if (verse && verse.join('').length >= t.replace(/\s/g, '').length * 0.5) return 'القرآن الكريم';
+    if (/^\s*(?:قال (?:رسول الله|النبي)|عن [^\n]{2,60}? رضي الله (?:عنه|عنها|عنهما)|روي عن|حديث[:\s])/.test(t) || /صلى الله عليه وسلم/.test(t) && /^(?:قال|عن)\b/.test(t.trim())) return 'الحديث الشريف';
+    return null;
+  }
+
+  var GENERIC_WORDS = (function () { var o = {}; norm('شيء شي كلام الناس انسان كثير كثيرا قليل بعض دائما ابدا عندما لذلك هناك حيث اذا كذلك مثل غير جدا اكثر اقل كبير صغير جديد قديم اخر اول ثاني خير شر يوم سنه وقت مرة مره طريقه امر امور حال حالة عمل اعمال كل جميع نفس ذات سبب نتيجه سوف قبل بعد اثناء بين خلال حول عن مع') .split(' ').forEach(function (w) { o[w] = 1; }); return o; })();
+  function subjectScore(s, n) {
+    var re = new RegExp(s.re.source, 'g'), m, seen = {}, total = 0;
+    while ((m = re.exec(n)) !== null) { total++; var w = m[0].trim(); seen[w] = 1; if (re.lastIndex === m.index) re.lastIndex++; }
+    return { distinct: Object.keys(seen).length, total: total };
+  }
   function suggestList(text, cats) {
-    var n = norm(text); if (!n || tokens(n).length < 2) return null;
-    var best = null, bn = 0;
-    SUBJECTS.forEach(function (s) { var c = count(new RegExp(s.re.source, 'g'), n); if (c > bn) { bn = c; best = s.name; } });
-    var ts = topicScores(n); Object.keys(ts).forEach(function (t) { if (TOPIC_LIST[t] && ts[t] > bn) { bn = ts[t]; best = TOPIC_LIST[t]; } });
-    var name = best;
-    if (!name) {                                            // أبرز كلمة: أول كلمة دالة طولها 4 أحرف فأكثر، بصورتها المكتوبة
-      var toks = String(text).replace(/[\u064B-\u065F\u0670\u0640]/g, '').split(/[^\u0621-\u064A]+/);
-      for (var i = 0; i < toks.length && !name; i++) {
-        var ks = keys(norm(toks[i])); if (!ks.length || ks[0].length < 4) continue;
-        name = toks[i].replace(/^(?:وال|فال|بال|كال|لل)(?=.{3,})/, function (m) { return m === 'لل' ? 'ال' : 'ال'; });
-        name = name.replace(/^(?:و|ف|ب|ك|ل)(?=ال)/, '');
-      }
+    var raw = String(text || ''), n = norm(raw); if (!n) return null;
+    var g = genreName(raw);
+    if (g) { var gid = catByTopicName(g, cats); return gid ? { id: gid } : { name: g }; }
+    if (tokens(n).length < 2) return null;
+    var best = null, bd = 0, bt = 0;
+    SUBJECTS.forEach(function (s) { var sc = subjectScore(s, n); if (sc.distinct > bd || (sc.distinct === bd && sc.total > bt)) { bd = sc.distinct; bt = sc.total; best = s.name; } });
+    var ts = topicScores(n); Object.keys(ts).forEach(function (t) { if (TOPIC_LIST[t] && ts[t] > bd) { bd = ts[t]; bt = ts[t]; best = TOPIC_LIST[t]; } });
+    var name = bd >= 1 ? best : null;
+    if (!name) {                                           // موضوع غير معروف: أبرز كلمة بميزان التكرار والموضع والطول
+      var toks = raw.replace(/[\u064B-\u065F\u0670\u0640]/g, '').split(/[^\u0621-\u064A]+/).filter(Boolean), freq = {}, firstAt = {};
+      toks.forEach(function (t, i) { var ks = keys(norm(t)); if (ks.length) { var k = ks[0]; freq[k] = (freq[k] || 0) + 1; if (firstAt[k] === undefined) firstAt[k] = { i: i, t: t }; } });
+      var top = null, ts2 = -1;
+      Object.keys(freq).forEach(function (k) {
+        if (k.length < 4 || GENERIC_WORDS[k] || /^[يتن][\u0621-\u064A]{3,}$/.test(k)) return;
+        var sc2 = freq[k] * 2 + (k.length >= 5 ? 1 : 0) + (firstAt[k].i < toks.length / 3 ? 1.5 : 0) - firstAt[k].i * 0.05;
+        if (sc2 > ts2) { ts2 = sc2; top = firstAt[k].t; }
+      });
+      if (top) { name = top.replace(/^(?:وال|فال|بال|كال)(?=.{3,})/, 'ال').replace(/^لل(?=.{3,})/, 'ال').replace(/^(?:و|ف|ب|ك|ل)(?=ال)/, ''); }
     }
     if (!name) return null;
     var id = catByTopicName(name, cats);
@@ -390,6 +463,6 @@
   }
   function split(text, cats) { return parse(text, cats).map(function (x) { return x.text; }); }
 
-  var api = { norm: norm, stem: stem, keys: keys, detectKind: detectKind, kindCatId: kindCatId, KINDS: KINDS, suggestList: suggestList, SUBJECTS: SUBJECTS, parse: parse, split: split, classify: classify, learn: learn, topicScores: topicScores, topicOf: topicOf, DEFAULTS: DEFAULTS, template: template, TOPICS: TOPICS.map(function (t) { return { id: t.id, name: t.name }; }) };
+  var api = { norm: norm, stem: stem, keys: keys, detectKind: detectKind, kindCatId: kindCatId, KINDS: KINDS, suggestList: suggestList, SUBJECTS: SUBJECTS, looksPoetry: looksPoetry, genreName: genreName, parse: parse, split: split, classify: classify, learn: learn, topicScores: topicScores, topicOf: topicOf, DEFAULTS: DEFAULTS, template: template, TOPICS: TOPICS.map(function (t) { return { id: t.id, name: t.name }; }) };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Classify = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -18,7 +18,7 @@
   function normBook(b) {
     b = b && typeof b === 'object' ? b : {};
     var th = window.BookStyle && window.BookStyle.THEMES[b.theme] ? b.theme : (window.BookStyle ? window.BookStyle.DEFAULT_THEME : 'amiriyya');
-    return { title: typeof b.title === 'string' ? b.title : '', author: typeof b.author === 'string' ? b.author : '', theme: th, seed: Number(b.seed) > 0 ? Math.floor(Number(b.seed)) : 0 };
+    return { title: typeof b.title === 'string' && b.title.trim() !== 'كتابي' ? b.title : '', author: typeof b.author === 'string' ? b.author : '', theme: th, seed: Number(b.seed) > 0 ? Math.floor(Number(b.seed)) : 0 };
   }
   function newBlog(name, st, book) { return { id: 'b' + uid(), name: name || 'مدونتي', state: sane(st), book: normBook(book) }; }
   function lsRaw(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -170,6 +170,7 @@
   function routeList(text, hint, head, r, created) {
     if (hint && cat(hint)) return hint;
     var kd = C.detectKind(head || text); if (kd) return kindList(kd, created);
+    if (C.genreName && C.genreName(text)) { var gl = subjectList(text, created); if (gl) return gl; }   // شكل النص (شعر/آية/حديث) يسبق إشارات القوائم الأصلية
     if (r.fit) return builtinList(r.cat, created);
     return subjectList(head ? head + '\n' + text : text, created) || builtinList('fawaid', created);
   }
@@ -564,10 +565,11 @@
     go.addEventListener('click', function () {
       var v = tIn.value.trim();
       bookSet.seed = seed;
-      bookSet.title = (!v || v === sugg()[0].title) ? '' : v;      // الفارغ = اسم تلقائي يتبع محتوى الكتاب
+      bookSet.title = v || sugg()[0].title;      // لا يبقى الاسم فارغًا ولا «كتابي»: إن مُسح عاد الاسم البليغ المقترح
       bookSet.author = aIn.value.trim(); bookSet.theme = pick; saveBookSet(); closeTop(); onApply();
     });
-    d.box.appendChild(el('p', 'dlg-note strong', 'تصميم الكتاب')); d.box.appendChild(tIn); d.box.appendChild(box); d.box.appendChild(more); d.box.appendChild(aIn); d.box.appendChild(chips); d.box.appendChild(go); pushLayer(d.back);
+    function lab(t) { return el('small', 'fld-l', t); }
+    d.box.appendChild(el('p', 'dlg-note strong', 'اسم الكتاب والمؤلف والتصميم')); d.box.appendChild(lab('اسم الكتاب (اكتب اسمك أو اختر من الأسماء البليغة)')); d.box.appendChild(tIn); d.box.appendChild(box); d.box.appendChild(more); d.box.appendChild(lab('اسم المؤلف (يظهر على الغلاف وصفحة العنوان)')); d.box.appendChild(aIn); d.box.appendChild(lab('التصميم')); d.box.appendChild(chips); d.box.appendChild(go); pushLayer(d.back);
   }
 
   function openBook() {
@@ -577,23 +579,25 @@
     var zoom = 1, cur = null, lastTitle = 'الكتاب';
     function setZoom(z) { zoom = Math.max(0.3, Math.min(2.4, z)); host.style.zoom = zoom; }
     var bk = btn('back', 'رجوع', 'back'); bk.addEventListener('click', function () { closeTop(); });
-    var ttl = el('span', 'book-ttl', 'كتابي'), sp = el('span', 'book-sp');
-    var bset = btn('icon-btn', 'تصميم الكتاب', 'sliders'), bz1 = btn('icon-btn', 'تصغير', 'minus'), bz2 = btn('icon-btn', 'تكبير', 'plus');
+    var ttl = el('span', 'book-ttl', bookSet.title || ''), sp = el('span', 'book-sp');
+    var bset = btn('icon-btn', 'اسم الكتاب والمؤلف والتصميم', 'sliders'), bren = btn('icon-btn', 'تغيير اسم الكتاب', 'edit'), bz1 = btn('icon-btn', 'تصغير', 'minus'), bz2 = btn('icon-btn', 'تكبير', 'plus');
     var bpdf = el('button', 'book-pdf'); bpdf.type = 'button'; bpdf.setAttribute('aria-label', 'تحميل PDF'); bpdf.appendChild(icon('download', 18)); bpdf.appendChild(el('span', null, 'PDF'));
-    [bk, ttl, sp, bz1, bz2, bset, bpdf].forEach(function (x) { bar.appendChild(x); });
+    [bk, ttl, bren, sp, bz1, bz2, bset, bpdf].forEach(function (x) { bar.appendChild(x); });
     back.appendChild(bar); back.appendChild(host); back.appendChild(veil);
     function build() {
       veil.hidden = false; veil.textContent = ''; veil.appendChild(el('span', 'book-spin')); veil.appendChild(el('p', null, 'جارٍ إخراج الكتاب…'));
-      host.style.zoom = 1; ttl.textContent = 'كتابي';
+      host.style.zoom = 1; if (bookSet.title) ttl.textContent = bookSet.title;
       var token = cur = {};
       BV.mount(host, state, bookCfg()).then(function (r) {
         if (cur !== token) return;
         veil.hidden = true; setZoom(BV.fitZoom(back.clientWidth || window.innerWidth)); host.scrollTop = 0;
-        lastTitle = r.title; ttl.textContent = r.title + ' · ' + String(r.pages).replace(/[0-9]/g, function (c) { return '٠١٢٣٤٥٦٧٨٩'.charAt(c); }) + ' صفحة';
+        lastTitle = r.title; if (!bookSet.title) { bookSet.title = r.title; saveBookSet(); }   // الاسم البليغ يُثبَّت للكتاب فورًا ويبقى حتى يغيّره المستخدم
+        ttl.textContent = r.title + ' · ' + String(r.pages).replace(/[0-9]/g, function (c) { return '٠١٢٣٤٥٦٧٨٩'.charAt(c); }) + ' صفحة';
       }, function (e) { if (cur !== token) return; veil.textContent = ''; veil.appendChild(el('p', null, 'تعذّر إخراج الكتاب: ' + (e && e.message ? e.message : ''))); });
     }
     bz1.addEventListener('click', function () { setZoom(zoom - 0.15); }); bz2.addEventListener('click', function () { setZoom(zoom + 0.15); });
     bset.addEventListener('click', function () { bookSettingsDialog(build); });
+    bren.addEventListener('click', function () { bookSettingsDialog(build); });
     bpdf.addEventListener('click', function () {
       document.body.classList.add('bk-printing');
       var done = function () { document.body.classList.remove('bk-printing'); };
