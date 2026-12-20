@@ -89,21 +89,18 @@
       var ns = notes.map(function (x, i) { return { n: x, i: i }; }).filter(function (x) { return x.n.cat === cat.id; });
       if (!ns.length) return;
       ns.sort(function (a, b) { return ((a.n.ts || 0) - (b.n.ts || 0)) || (b.i - a.i); });     // الأقدم أولًا؛ وعند التساوي يبقى ترتيب الإدخال
-      var kind = kindOf(cat), by = {};
-      ns.forEach(function (x) { var t = TOPIC_NAME[x.n.topic] && x.n.topic !== 'other' ? x.n.topic : 'other'; (by[t] = by[t] || []).push(x.n); });
+      var kind = kindOf(cat);
       var no = chapters.length + 1;
       var ch = { id: 'ch' + no, no: no, cat: cat, name: cat.name, noun: kind.noun, sub: kind.sub, groups: [], count: ns.length };
-      TOPIC_ORDER.forEach(function (t) {
-        if (!by[t]) return;
-        var g = { id: ch.id + '-g' + (ch.groups.length + 1), topic: t, name: TOPIC_NAME[t], entries: [] }; g.chapter = ch;
-        by[t].forEach(function (note) {
-          n++;
-          var full = (note.head ? note.head + ' ' : '') + note.text;
-          var e = { id: 'e' + n, no: n, note: note, chapter: ch, head: note.head || '', text: note.text, raw: note.raw || '', ts: note.ts || 0, stems: stemsOf(full), full: full };
-          g.entries.push(e); entries.push(e);
-        });
-        ch.groups.push(g);
+      /* كل مادة تبقى في بابها (قائمتها) كما صنّفها صاحبها: لا تُقسَّم الأبواب إلى فصول بحسب ألفاظ تَرِد في المواد، فمثل عن التجارة يبقى في «الأمثال» */
+      var g = { id: ch.id + '-g1', topic: 'other', name: '', entries: [] }; g.chapter = ch;
+      ns.forEach(function (x) {
+        var note = x.n; n++;
+        var full = (note.head ? note.head + ' ' : '') + note.text;
+        var e = { id: 'e' + n, no: n, note: note, chapter: ch, head: note.head || '', text: note.text, raw: note.raw || '', ts: note.ts || 0, topic: TOPIC_NAME[note.topic] && note.topic !== 'other' ? note.topic : 'other', stems: stemsOf(full), full: full };
+        g.entries.push(e); entries.push(e);
       });
+      ch.groups.push(g);
       chapters.push(ch);
     });
     // إحالات «انظر أيضًا»: مواد تشترك في ثلاث كلمات دالة فأكثر (وبنسبة تشابه معقولة)
@@ -288,7 +285,7 @@
     if (nm && !GENERIC_NAME.test(C.norm(nm))) return nm;
     if (dm) return dm.d;
     var cnt = {}, best = null, bn = 0;
-    model.chapters.forEach(function (ch) { ch.groups.forEach(function (g) { if (g.topic !== 'other') cnt[g.topic] = (cnt[g.topic] || 0) + g.entries.length; }); });
+    model.entries.forEach(function (e) { if (e.topic !== 'other') cnt[e.topic] = (cnt[e.topic] || 0) + 1; });
     Object.keys(cnt).forEach(function (t) { if (cnt[t] > bn) { bn = cnt[t]; best = t; } });
     if (best && bn >= Math.max(2, model.entries.length * 0.4)) return TOPIC_DOMAIN[best];
     var top = null; (model.index || []).forEach(function (g) { g.terms.forEach(function (t) { if (!top || t.count > top.count) top = t; }); });
@@ -303,7 +300,7 @@
     function add(t) { if (!seen[t]) { seen[t] = 1; out.push(t); } }
     var named = String(nbName || '').trim() && !GENERIC_NAME.test(C.norm(nbName));
     if (dm && !named) dm.t.forEach(add);
-    var cnt = {}; model.chapters.forEach(function (ch) { ch.groups.forEach(function (g) { if (g.topic !== 'other') cnt[g.topic] = (cnt[g.topic] || 0) + g.entries.length; }); });
+    var cnt = {}; model.entries.forEach(function (e) { if (e.topic !== 'other') cnt[e.topic] = (cnt[e.topic] || 0) + 1; });
     if (!named) Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a]; }).forEach(function (t) { if (cnt[t] >= Math.max(2, total * 0.3) && TOPIC_TITLES[t]) TOPIC_TITLES[t].forEach(add); });
     ['fawaid', 'qawaid', 'usul', 'idaat'].forEach(function (id) { if ((counts[id] || 0) >= total * 0.5 && POOLS[id]) POOLS[id].forEach(function (t) { add(t.replace(/\{d\}/g, d)); }); });
     var gen = POOLS.general, start = hashOf(nbName + '|' + total) % gen.length;

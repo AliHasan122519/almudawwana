@@ -19,4 +19,4 @@ for id_, page in exp.items():
     got = r.get_destination_page_number(d) + 1
     if got != page: bad.append('%s: الوجهة في الصفحة %d والهدف في %d' % (id_, got, page))
 print('pages', len(r.pages), 'links', links, 'broken', sorted(set(broken)), 'wrong', bad)
-sys.exit(1 if (links < 30 or broken or bad) else 0)
+sys.exit(1 if (links < 20 or broken or bad) else 0)

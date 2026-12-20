@@ -223,6 +223,18 @@ let ok = 0, bad = 0; const check = (name, cond) => { console.log((cond ? 'OK   '
   check('كلمة «أمثال» وتحتها أمثال: قائمة «أمثال» وحدها فيها الثلاثة، ولا قائمة باسم «اتفق»', (await names()).includes('أمثال') && !(await names()).includes('اتفق') && (await names()).length === cats0 + 3 && (await p.textContent('#toast')).includes('3'));
   await p.click('#toast .toast-act'); await p.waitForTimeout(250);
   check('التراجع يعيد الحال', !(await names()).includes('أمثال') && (await names()).length === cats0 + 2);
+  await p.fill('#note', 'أمثال\nالتجارة شطارة والربح مع الصبر والأمانة\nمن أدار أمره بحكمة كسب الإدارة والتجارة\nاتفق القط والفار على خراب الدار'); await p.click('#plus'); await p.waitForTimeout(300);
+  check('أمثال تذكر التجارة والإدارة تبقى كلها في «أمثال»: لا قائمة «التجارة والإدارة» ولا غيرها', (await names()).includes('أمثال') && !(await names()).some((x) => /التجارة|الإدارة|الاقتصاد/.test(x)) && (await names()).length === cats0 + 3);
+  await p.click('#toast .toast-act'); await p.waitForTimeout(250);
+  await p.fill('#note', 'مثل: التجارة شطارة والربح مع الصبر والأمانة'); await p.click('#plus'); await p.waitForTimeout(300);
+  check('«مثل:» في سطر واحد عن التجارة يبقى في «أمثال» لا في قائمة التجارة', (await names()).includes('أمثال') && !(await names()).some((x) => /التجارة|الإدارة|الاقتصاد/.test(x)) && (await names()).length === cats0 + 3);
+  await p.fill('#note', 'حكم:\nمن أدار ماله بعقل نما والتجارة رزق\nالإدارة الحسنة نصف النجاح في التجارة'); await p.click('#plus'); await p.waitForTimeout(300);
+  check('حِكم تذكر التجارة تبقى في «حكم»', (await names()).includes('حكم') && !(await names()).some((x) => /التجارة|الإدارة|الاقتصاد/.test(x)));
+  await p.click('#toast .toast-act'); await p.waitForTimeout(250);
+  // نظّف: احذف قائمة «أمثال» التي أنشأها السطر الواحد
+  await p.click('#cats button:last-child'); await p.waitForTimeout(250);
+  await p.click('.panel-head button[aria-label="حذف القائمة"]'); await p.waitForTimeout(150); await p.click('.dlg .go'); await p.waitForTimeout(400);
+  check('نُظّفت القوائم التجريبية', (await names()).length === cats0 + 2);
   await p.fill('#note', '');
   // نظّف القائمة التجريبية كي لا تتأثر بقية الاختبارات
   for (let k = 0; k < 2; k++) {

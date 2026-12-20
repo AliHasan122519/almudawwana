@@ -10,7 +10,7 @@ const m = K.collect(st);
 T('أبواب بعدد القوائم غير الفارغة', m.chapters.length === 5 && m.chapters.map(c => c.name).join() === 'فوائد,قواعد,أصول,إضاءات,تعبير الرؤى', m.chapters.map(c => c.name).join());
 T('ترقيم متسلسل للمواد', m.entries.length === 14 && m.entries.every((e, i) => e.no === i + 1));
 T('الأقدم أولًا داخل الفصل', m.chapters[0].groups[0].entries[0].text === 'عدد سور القرآن 114');
-T('فصول بحسب الموضوع ثم المتفرقات', m.chapters[0].groups.map(g => g.name).join() === 'القرآن الكريم,متفرقات');
+T('كل مادة تبقى في بابها دون فصول بحسب الألفاظ (لا تخرج مادة من قائمتها لذكر كلمة من موضوع آخر)', m.chapters.every(c => c.groups.length === 1) && !K.render(m, { title: 'ت' }).includes('class="fasl"') && m.chapters[0].groups[0].entries.length === 5, m.chapters.map(c => c.groups.length).join());
 
 const empty = K.collect({ cats: st.cats, notes: [], topics: {} });
 T('نموذج فارغ بلا أبواب', empty.chapters.length === 0 && empty.entries.length === 0);
@@ -20,7 +20,7 @@ T('كل المواد في الكتاب', (html.match(/class="entry"/g) || []).le
 T('لكل مادة هدف رابط واحد على أول عنصر فيها', m.entries.every(e => (html.match(new RegExp(' id="' + e.id + '"', 'g')) || []).length === 1));
 const allHrefs = Array.from(html.matchAll(/href="#([^"]+)"/g)).map(x => x[1]);
 const allIds = new Set(Array.from(html.matchAll(/ id="([^"]+)"/g)).map(x => x[1]));
-T('كل رابط داخلي له هدف موجود', allHrefs.length > 30 && allHrefs.every(h => allIds.has(h)), allHrefs.filter(h => !allIds.has(h)).join());
+T('كل رابط داخلي له هدف موجود', allHrefs.length > 14 && allHrefs.every(h => allIds.has(h)), allHrefs.filter(h => !allIds.has(h)).join());
 T('غلاف وصفحة عنوان وتقديم وفهرس وخاتمة', ['id="cover"', 'id="titlepage"', 'id="preface"', 'id="toc"', 'id="colophon"', 'id="backcover"'].every(x => html.includes(x)));
 T('رابط فهرس لكل باب', m.chapters.every(c => html.includes('href="#' + c.id + '"')));
 T('عنوان الكتاب والمؤلف يظهران', html.includes('عنوان تجريبي') && html.includes('فلان'));
@@ -130,6 +130,16 @@ T('ورق فاتح دافئ بلا تشبّع', Object.values(S.THEMES).every(th
   const ho = K.render(K.collect(odd), { title: 'كراكيب', author: '' });
   const po = (ho.match(/id="preface"[\s\S]*?<\/section>/) || [''])[0];
   T('كتاب بموضوع غير معروف: مقدمة وخاتمة بشواهد العلم والكتابة', /<span class="ay">[^<]{8,}<\/span>/.test(po) && !/يتوفى الأنفس|الرؤيا/.test(po), po.slice(0, 80));
+}
+
+// المثل الذي يذكر التجارة أو الإدارة يبقى في «أمثال» ولا يُقسَّم الباب بحسب اللفظ
+{
+  const st2 = { cats: [{ id: 'c1', name: 'أمثال', builtin: false, kw: {} }], notes: [
+    { id: 'n1', cat: 'c1', text: 'اتفق القط والفار على خراب الدار', ts: 1, topic: 'lugha' },
+    { id: 'n2', cat: 'c1', text: 'التجارة شطارة والربح مع الصبر والأمانة', ts: 2, topic: 'fiqh' },
+    { id: 'n3', cat: 'c1', text: 'من أدار الأمر بحكمة كسب الإدارة والتجارة معا', ts: 3, topic: 'hadith' }], topics: {} };
+  const mm = K.collect(st2), hh = K.render(mm, { title: 'أمثال العرب', author: '' });
+  T('أمثال تذكر التجارة والإدارة تبقى كلها في باب «أمثال» بلا فصول', mm.chapters.length === 1 && mm.chapters[0].name === 'أمثال' && mm.chapters[0].groups.length === 1 && mm.chapters[0].groups[0].entries.length === 3 && !hh.includes('class="fasl"') && !hh.includes('فصل في'), mm.chapters.map(c => c.name).join());
 }
 
 console.log(ok + ' نجح، ' + bad + ' فشل');
