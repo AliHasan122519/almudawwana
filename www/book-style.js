@@ -174,6 +174,7 @@
       '.chap-body { page: body; }',
       '.fasl { text-align: center; margin: 4mm 0 3mm; break-after: avoid; font: 700 17pt/1.9 var(--bk-head); color: var(--bk-accent); string-set: faslname content(text); } .fasl .fk { font-weight: 400; color: var(--bk-ink); }',
       '.entry { margin: 0; }',
+      '.ay { color: var(--bk-hi); font-family: "Amiri Quran", var(--bk-body); font-size: 1.04em; }',
       '.rf { direction: rtl; unicode-bidi: isolate; white-space: nowrap; font-size: .86em; color: var(--bk-mute); }',
       '.callout { position: relative; display: block; margin: 4.2mm 0 3mm; padding: 3.4mm 4mm 2.4mm; border: .8pt solid var(--bk-hi); border-inline-start: 1.8mm solid var(--bk-hi); background: rgba(0,0,0,.028); break-inside: avoid; text-align: justify; }',
       '.callout.note { border-color: var(--bk-gold); border-inline-start-color: var(--bk-gold); }',

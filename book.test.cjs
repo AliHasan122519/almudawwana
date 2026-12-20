@@ -102,30 +102,34 @@ T('ورق فاتح دافئ بلا تشبّع', Object.values(S.THEMES).every(th
   T('عنوان الباب يبقى بوصفه البليغ لنوعه (تنبيهات)', h2.includes('تنبيهاتٌ تدفع الغلط'), '');
 }
 
-// الشواهد منصوصة ضمن بلاغة المقدمة والخاتمة، ولا أثر لعبارات تدلّ على أنه مولَّد آليًّا
+// الشواهد: آيات وأحاديث منصوصة داخل بلاغة المقدمة والخاتمة (اقتباس مدمج)، تُذكر كل واحدة مرة واحدة، ولا أثر لما يدلّ على أنه مولَّد آليًّا
 {
+  const spansOf = (h) => [...h.matchAll(/<span class="ay">([^<]+)<\/span>/g)].map(x => x[1]).concat([...h.matchAll(/فيما [^<«]{3,40}: (?:<span class="q">)?«([^»]+)»/g)].map(x => x[1]));
   const pre = (html.match(/id="preface"[\s\S]*?<\/section>/) || [''])[0];
   const col = (html.match(/class="colophon"[\s\S]*?<\/section>/) || [''])[0];
-  T('المقدمة تحوي آية منصوصة بين ﴿ ﴾ وحديثًا منصوصًا بين « » مع عزوهما', /\uFD3F[^\uFD3E]{8,}\uFD3E/.test(pre) && /«[^»]{12,}»[^<]{0,6}\(رواه|\(متفق/.test(pre), pre.slice(0, 120));
-  T('الخاتمة فيها شاهد منصوص كذلك', /\uFD3F[^\uFD3E]{8,}\uFD3E|«[^»]{12,}»/.test(col), col.slice(0, 100));
-  const dm = K.SHAHID.dreams;
-  T('آيات المجال بنصها العثماني (الزمر ٤٢)', dm.open.includes('ٱللَّهُ يَتَوَفَّى ٱلْأَنفُسَ حِينَ مَوْتِهَا') && dm.open.includes('الزمر: ٤٢'), '');
+  T('المقدمة فيها آية مدمجة وحديث منصوص مع عزوه في سياق الجملة', /<span class="ay">[^<]{8,}<\/span>/.test(pre) && /فيما (?:رواه|اتفق عليه)[^<«]{0,30}: (?:<span class="q">)?«/.test(pre), pre.slice(0, 120));
+  T('الخاتمة فيها شاهد منصوص كذلك', /<span class="ay">[^<]{8,}<\/span>|فيما [^<«]{3,40}: (?:<span class="q">)?«/.test(col), col.slice(0, 100));
+  T('لا ﴿ ﴾ ولا عزو بين قوسين ولا فقرة استهلال منفصلة بالآية', !/[\uFD3E\uFD3F]/.test(pre + col) && !/\((?:رواه|متفق|[^)]{2,12}: [٠-٩]+)\)/.test(pre + col) && !html.includes('id="epigraph"'), '');
+  const all = spansOf(pre).concat(spansOf(col));
+  T('كل آية وحديث مرة واحدة فقط في الكتاب', new Set(all).size === all.length, all.filter((x, i) => all.indexOf(x) !== i).join(' | '));
   T('لا ذكر لأداة أو ذكاء اصطناعي ولا تواريخ آلية في الكتاب', !/Paged|ذكاء|اصطناع|مولَّد|دُوِّنت في|مفتوحة المصدر/.test(html), (html.match(/Paged|ذكاء|اصطناع|مولَّد|دُوِّنت في|مفتوحة المصدر/) || [''])[0]);
   const dr = { cats: [{ id: 'c1', name: 'تعبير الرؤى', builtin: false, kw: {} }], notes: [1, 2, 3, 4].map(i => ({ id: 'n' + i, cat: 'c1', text: 'من رأى في منامه رؤيا تعبير ' + i + ' للرؤى والمنامات والأحلام وتفسيرها', ts: i })), topics: {} };
   const hd2 = K.render(K.collect(dr), { title: 'الرؤى', author: '' });
-  T('الاستهلال آية تناسب المجال (يوسف: ١٠١ للرؤى) وخطبة الرؤى بآية الزمر', (hd2.match(/id="epigraph"[\s\S]*?<\/section>/) || [''])[0].includes('تَأْوِيلِ') && hd2.includes('يَتَوَفَّى ٱلْأَنفُسَ'), '');
+  T('كتاب الرؤى: خطبته بآية الزمر مدمجة (يتوفى الأنفس حين موتها) ولا تتكرر', hd2.includes('يتوفى الأنفس حين موتها') && (hd2.match(/يتوفى الأنفس حين موتها/g) || []).length === 1, '');
 }
 
-// التعميم: لكل مجال شواهده بنصوص صحيحة، وكتاب بلا مجال معروف يأخذ شواهد العلم والكتابة
+// التعميم: لكل مجال شواهده، وكتاب بلا مجال معروف يأخذ شواهد العلم والكتابة؛ ولا تكرار داخل أي مجال
 {
   const ids = Object.keys(K.SHAHID);
+  const spans = (x) => [...(x.open + x.ev + x.dua).matchAll(/\uE000([^\uE001]+)\uE001|«([^»]{8,})»/g)].map(m => m[1] || m[2]);
+  const groups = ids.map(id => [id, K.SHAHID[id]]).concat(K.SHAHID_GEN.map((x, i) => ['gen' + i, x]));
   T('شواهد لأكثر من ثلاثين مجالًا', ids.length >= 30, ids.length);
-  T('كل مجال فيه شاهد منصوص (آية أو حديث)، وآية الاستهلال معروفة', ids.every(id => { const x = K.SHAHID[id]; return /\uFD3F[^\uFD3E]{6,}\uFD3E|«[^»]{8,}»/.test(x.open + x.ev + x.dua) && K.VS[x.epi]; }), ids.filter(id => !K.VS[K.SHAHID[id].epi]).join());
-  T('كل آية لها عزو (سورة: رقم) وكل حديث له راوٍ', Object.values(K.VS).every(v => /: [٠-٩]+/.test(v[1])) && Object.values(K.HD).every(h => /^رواه|^متفق/.test(h[1])), '');
+  T('كل مجال فيه شاهد منصوص، وبلا تكرار داخله', groups.every(([id, x]) => { const s = spans(x); return s.length >= 2 && new Set(s).size === s.length; }), groups.filter(([id, x]) => { const s = spans(x); return !(s.length >= 2 && new Set(s).size === s.length); }).map(g => g[0]).join());
+  T('كل حديث له راوٍ في سياق الجملة', Object.values(K.HADITH).every(h => /^فيما (?:رواه|اتفق)/.test(h[1])), '');
   const odd = { cats: [{ id: 'c1', name: 'الكراكيب', builtin: false, kw: {} }], notes: [{ id: 'n1', cat: 'c1', text: 'الكراكيب تملأ العلية منذ سنين', ts: 1 }, { id: 'n2', cat: 'c1', text: 'ورثنا الكراكيب عن الجدّ', ts: 2 }], topics: {} };
   const ho = K.render(K.collect(odd), { title: 'كراكيب', author: '' });
   const po = (ho.match(/id="preface"[\s\S]*?<\/section>/) || [''])[0];
-  T('كتاب بموضوع غير معروف: مقدمة وخاتمة بشواهد العلم والكتابة', /\uFD3F[^\uFD3E]{8,}\uFD3E/.test(po) && /«[^»]{10,}»/.test(po) && !/الزمر|يوسف: ٤٣|الرؤيا/.test(po), po.slice(0, 80));
+  T('كتاب بموضوع غير معروف: مقدمة وخاتمة بشواهد العلم والكتابة', /<span class="ay">[^<]{8,}<\/span>/.test(po) && !/يتوفى الأنفس|الرؤيا/.test(po), po.slice(0, 80));
 }
 
 console.log(ok + ' نجح، ' + bad + ' فشل');
