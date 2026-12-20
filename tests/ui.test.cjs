@@ -12,12 +12,13 @@ let ok = 0, bad = 0; const check = (name, cond) => { console.log((cond ? 'OK   '
       check: async (a) => { window.__calls.push(['check', a.repo]); return window.__remote; },
       install: async (a) => { window.__calls.push(['install', a.repo, a.sha256]); },
       progress: async () => ({ state: 'downloading', done: 50, total: 100, error: '' }) };
-    window.__ota = { newer: false, compatible: true, version: 100, needsApi: 1, sha256: 'f'.repeat(64) };
+    window.__gate = new Promise((r) => { window.__open = r; });
+    window.__ota = { activeVersion: 0, newer: false, compatible: true, version: 100, needsApi: 1, sha256: 'f'.repeat(64) };
     const ota = {
-      status: async () => ({ api: 1, apkVersion: 5, activeVersion: 0, stagedVersion: 0 }),
+      status: async () => ({ api: 1, apkVersion: 5, activeVersion: window.__ota.activeVersion, stagedVersion: 0 }),
       ready: async () => { window.__calls.push(['ota.ready']); },
       check: async (a) => { window.__calls.push(['ota.check', a.repo]); return window.__ota; },
-      download: async (a) => { window.__calls.push(['ota.download', a.version, a.sha256]); return { staged: a.version }; },
+      download: async (a) => { window.__calls.push(['ota.download', a.version, a.sha256]); await window.__gate; return { staged: a.version }; },
       apply: async () => { window.__calls.push(['ota.apply']); } };
     window.Capacitor = { isNativePlatform: () => true, registerPlugin: (n) => n === 'Ota' ? ota : n === 'Printer' ? { print: async () => {} } : updater };
   });
@@ -122,35 +123,25 @@ let ok = 0, bad = 0; const check = (name, cond) => { console.log((cond ? 'OK   '
   check('الرجوع من الكتاب إلى المكتبة', (await p.$$('.lib-back')).length === 1 && (await p.$$('.book-back')).length === 0);
   await p.goBack(); await p.waitForTimeout(300);
   await p.click('#blog'); await p.waitForTimeout(150); await p.click('.blog-row:first-of-type .blog-pick'); await p.waitForTimeout(250);
-  // تحديث الواجهة مباشرةً: فحص صامت ← تنزيل ← تطبيق، والتأكيد عند الفتح
+  // التحديثات: لا يظهر شيء إلا إن وُجد تحديث، فيقول «في تحديث جديد» ثم «جارٍ التحديث»
   check('الواجهة تؤكّد نجاح تشغيلها للتراجع التلقائي', (await p.evaluate(() => window.__calls.filter((c) => c[0] === 'ota.ready').length)) >= 1);
+  check('لا إشعار ولا تذييل ولا «ما الجديد» حين لا تحديث', !(await p.isVisible('#upd-banner')) && (await p.$$('.app-foot, .whatsnew')).length === 0);
   await p.evaluate(() => { localStorage.setItem('mdw-update-repo', 'ali/mudawwana'); localStorage.removeItem('mdw-ota-last'); });
-  await p.addInitScript(() => { window.__newer = true; });
   await p.reload(); await p.evaluate(() => { window.__ota.newer = true; });
-  await p.evaluate(() => { localStorage.removeItem('mdw-ota-last'); });
-  await p.reload(); await p.evaluate(() => { window.__ota.newer = true; });
-  await p.waitForTimeout(100);
-  await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await p.waitForFunction(() => window.__calls.some((c) => c[0] === 'ota.check'), null, { timeout: 8000 }).catch(() => {});
-  const oc = await p.evaluate(() => window.__calls.filter((c) => c[0].startsWith('ota.')).map((c) => c.join(':')));
-  check('فحص صامت للحزمة بمستودع المستخدم', oc.some((x) => x === 'ota.check:ali/mudawwana'));
-  await p.evaluate(() => { window.__ota.newer = true; localStorage.removeItem('mdw-ota-last'); });
-  await p.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
-  await p.waitForTimeout(500);
+  await p.waitForFunction(() => !document.getElementById('upd-banner').hidden, null, { timeout: 8000 }).catch(() => {});
+  check('أثناء التنزيل: «جارٍ تنزيل التحديث…» بلا زر', (await p.textContent('#upd-msg')).includes('جارٍ تنزيل') && !(await p.isVisible('#upd-go')));
   const dl = await p.evaluate(() => window.__calls.filter((c) => c[0] === 'ota.download'));
-  check('تنزيل صامت ببصمة الحزمة', dl.length >= 1 && dl[0][1] === 100 && dl[0][2] === 'f'.repeat(64));
-  check('إشعار «تطبيق الآن» بعد التنزيل', (await p.textContent('#toast')).includes('نُزِّل تحديث جديد') && (await p.$$('#toast .toast-act')).length === 1);
-  const ap0 = await p.evaluate(() => window.__calls.filter((c) => c[0] === 'ota.apply').length);
-  await p.click('#toast .toast-act'); await p.waitForTimeout(200);
-  check('«تطبيق الآن» يفعّل الحزمة', (await p.evaluate(() => window.__calls.filter((c) => c[0] === 'ota.apply').length)) === ap0 + 1);
-  // عند العودة للتطبيق وهو فارغ من الكتابة تُفعَّل الحزمة وحدها
-  await p.evaluate(() => { window.__calls.length = 0; });
-  await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForTimeout(200);
-  check('تفعيل تلقائي عند العودة إن لم يكن يكتب', (await p.evaluate(() => window.__calls.filter((c) => c[0] === 'ota.apply').length)) === 1);
-  await p.fill('#note', 'نص قيد الكتابة'); await p.evaluate(() => { window.__calls.length = 0; });
-  await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForTimeout(200);
-  check('لا تفعيل أثناء الكتابة (لا يضيع نصه)', (await p.evaluate(() => window.__calls.filter((c) => c[0] === 'ota.apply').length)) === 0);
-  await p.fill('#note', '');
+  check('التنزيل ببصمة الحزمة وبمستودع المستخدم', dl.length === 1 && dl[0][1] === 100 && dl[0][2] === 'f'.repeat(64) && (await p.evaluate(() => window.__calls.some((c) => c[0] === 'ota.check' && c[1] === 'ali/mudawwana'))));
+  await p.evaluate(() => window.__open()); await p.waitForTimeout(250);
+  check('بعد التنزيل: «في تحديث جديد» وزر «حدّث الآن»', (await p.textContent('#upd-msg')) === 'في تحديث جديد' && (await p.textContent('#upd-go')) === 'حدّث الآن' && (await p.$$('#toast .toast-act')).length === 0);
+  await p.screenshot({ path: path.resolve(__dirname, '../shots/upd-banner.png') });
+  await p.evaluate(() => { window.__calls.length = 0; document.dispatchEvent(new Event('visibilitychange')); }); await p.waitForTimeout(200);
+  check('العودة إلى التطبيق لا تفرض التحديث', (await p.evaluate(() => window.__calls.filter((c) => c[0] === 'ota.apply').length)) === 0);
+  await p.click('#upd-go'); await p.waitForTimeout(150);
+  check('عند الضغط: «جارٍ التحديث…» ويُستدعى التفعيل', (await p.textContent('#upd-msg')).includes('جارٍ التحديث') && !(await p.isVisible('#upd-go')) && (await p.evaluate(() => window.__calls.filter((c) => c[0] === 'ota.apply').length)) === 1);
+  await p.evaluate(() => { localStorage.removeItem('mdw-update-repo'); localStorage.removeItem('mdw-ota-last'); });
+  await p.reload(); await p.waitForTimeout(300);
+  check('بعد التحديث لا يبقى شيء ظاهر', !(await p.isVisible('#upd-banner')));
   // قائمة جديدة
   await p.click('#add-cat'); await p.fill('.dlg input', 'تجويد'); await p.press('.dlg input', 'Enter'); await p.waitForTimeout(250);
   check('قائمة جديدة', (await names()).includes('تجويد') && (await p.$$('.dlg')).length === 0);

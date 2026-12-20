@@ -112,3 +112,12 @@ html[data-theme="dark"] .note { background: color-mix(in oklch, var(--card) 90%,
 .lib-cover.empty { opacity: .45; filter: grayscale(.4); }
 .lib-name { font-size: .95rem; font-weight: 700; } .lib-meta { font-size: .78rem; color: var(--muted-foreground); }
 .lib-card[aria-current="true"] .lib-name::after { content: " (الحالية)"; font-weight: 400; color: var(--muted-foreground); }
+
+/* التحديثات ظاهرة داخل التطبيق */
+.upd-banner { display: flex; align-items: center; gap: .7rem; margin: 0 0 1rem; padding: .65rem .9rem; border-radius: 1rem; color: var(--foreground); border: 1px solid color-mix(in oklch, var(--gold) 55%, var(--border)); background: color-mix(in oklch, var(--gold) 14%, var(--card)); }
+.upd-banner[hidden] { display: none; } .upd-banner svg { flex: none; color: var(--gold); } .upd-banner span { flex: 1; font-size: .95rem; }
+.upd-banner .go { flex: none; width: auto; height: 2.2rem; padding: 0 1rem; font-size: .88rem; }
+
+.upd-banner.busy svg { animation: bkspin 1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .upd-banner.busy svg { animation-duration: 3s; } }
+.upd-banner .go[hidden] { display: none; }
