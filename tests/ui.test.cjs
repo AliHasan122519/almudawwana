@@ -203,7 +203,7 @@ let ok = 0, bad = 0; const check = (name, cond) => { console.log((cond ? 'OK   '
   check('المثال الثاني يذهب إلى القائمة نفسها بلا تكرار', (await names()).filter((x) => x === 'أمثلة').length === 1 && (await names()).length === cats0 + 1);
   await p.fill('#note', 'عدد أجزاء القرآن 30 جزءا'); await p.click('#plus'); await p.waitForTimeout(250);
   check('نص عادي لا ينشئ قائمة جديدة', (await names()).length === cats0 + 1);
-  await p.fill('#note', 'الزنبق جميل في الربيع'); await p.click('#plus'); await p.waitForTimeout(250);
+  await p.fill('#note', 'الزنبق جميل في الربيع وله رائحة زكية يحبها كل من يمرّ بجانبه صباحا'); await p.click('#plus'); await p.waitForTimeout(250);
   check('نص لا تناسبه قائمة: تُنشأ قائمة بموضوعه ويُصنَّف تحتها', (await names()).includes('الزنبق') && (await names()).length === cats0 + 2 && (await p.textContent('#toast')).includes('الزنبق'));
   await p.fill('#note', 'الزنبق يحتاج ماء وشمسا'); await p.click('#plus'); await p.waitForTimeout(250);
   check('نص آخر عن الموضوع نفسه يذهب إلى القائمة نفسها', (await names()).filter((x) => x === 'الزنبق').length === 1 && (await names()).length === cats0 + 2);
@@ -219,6 +219,10 @@ let ok = 0, bad = 0; const check = (name, cond) => { console.log((cond ? 'OK   '
   check('عنوان «أمثال:» ينشئ قائمة «أمثال»', (await names()).includes('أمثال') && (await names()).length === cats0 + 3);
   await p.click('#toast .toast-act'); await p.waitForTimeout(250);
   check('التراجع يحذف قائمة «أمثال»', !(await names()).includes('أمثال') && (await names()).length === cats0 + 2);
+  await p.fill('#note', 'أمثال\nاتفق القط والفار على خراب الدار\nمن جد وجد\nالعلم في الصغر كالنقش على الحجر'); await p.click('#plus'); await p.waitForTimeout(300);
+  check('كلمة «أمثال» وتحتها أمثال: قائمة «أمثال» وحدها فيها الثلاثة، ولا قائمة باسم «اتفق»', (await names()).includes('أمثال') && !(await names()).includes('اتفق') && (await names()).length === cats0 + 3 && (await p.textContent('#toast')).includes('3'));
+  await p.click('#toast .toast-act'); await p.waitForTimeout(250);
+  check('التراجع يعيد الحال', !(await names()).includes('أمثال') && (await names()).length === cats0 + 2);
   await p.fill('#note', '');
   // نظّف القائمة التجريبية كي لا تتأثر بقية الاختبارات
   for (let k = 0; k < 2; k++) {

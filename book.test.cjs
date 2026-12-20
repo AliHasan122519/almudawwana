@@ -126,7 +126,7 @@ T('ورق فاتح دافئ بلا تشبّع', Object.values(S.THEMES).every(th
   T('شواهد لأكثر من ثلاثين مجالًا', ids.length >= 30, ids.length);
   T('كل مجال فيه شاهد منصوص، وبلا تكرار داخله', groups.every(([id, x]) => { const s = spans(x); return s.length >= 2 && new Set(s).size === s.length; }), groups.filter(([id, x]) => { const s = spans(x); return !(s.length >= 2 && new Set(s).size === s.length); }).map(g => g[0]).join());
   T('كل حديث له راوٍ في سياق الجملة', Object.values(K.HADITH).every(h => /^فيما (?:رواه|اتفق)/.test(h[1])), '');
-  const odd = { cats: [{ id: 'c1', name: 'الكراكيب', builtin: false, kw: {} }], notes: [{ id: 'n1', cat: 'c1', text: 'الكراكيب تملأ العلية منذ سنين', ts: 1 }, { id: 'n2', cat: 'c1', text: 'ورثنا الكراكيب عن الجدّ', ts: 2 }], topics: {} };
+  const odd = { cats: [{ id: 'c1', name: 'الكراكيب', builtin: false, kw: {} }], notes: [{ id: 'n1', cat: 'c1', text: 'الكراكيب تملأ العلية منذ سنين طويلة ولا أحد يعرف ما فيها من أغراض قديمة', ts: 1 }, { id: 'n2', cat: 'c1', text: 'ورثنا الكراكيب عن الجدّ', ts: 2 }], topics: {} };
   const ho = K.render(K.collect(odd), { title: 'كراكيب', author: '' });
   const po = (ho.match(/id="preface"[\s\S]*?<\/section>/) || [''])[0];
   T('كتاب بموضوع غير معروف: مقدمة وخاتمة بشواهد العلم والكتابة', /<span class="ay">[^<]{8,}<\/span>/.test(po) && !/يتوفى الأنفس|الرؤيا/.test(po), po.slice(0, 80));

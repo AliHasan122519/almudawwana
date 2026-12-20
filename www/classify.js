@@ -207,10 +207,17 @@
   }
 
   function labelKind(h) {
-    var toks = tokens(norm(h)); if (!toks.length || toks.length > 2) return null;
-    var kd = detectKind(h, true); if (!kd) return null;
-    var k = KINDS.filter(function (x) { return x.id === kd.id; })[0];
-    return toks.map(bare).every(function (t) { return k.alias.indexOf(t) >= 0 || FILLER.indexOf(t) >= 0 || /^(?:و|من)$/.test(t); }) ? kd : null;
+    var toks = tokens(norm(h)); if (!toks.length || toks.length > 3) return null;
+    var kd = detectKind(h, true), ok;
+    var all = {}; KINDS.forEach(function (k) { k.alias.forEach(function (a) { all[a] = 1; }); });
+    var bs = toks.map(function (t) { return bare(t.replace(/^\u0648(?=\u0627\u0644)/, '')); });
+    if (kd) { var k = KINDS.filter(function (x) { return x.id === kd.id; })[0]; ok = bs.every(function (t) { return k.alias.indexOf(t) >= 0 || FILLER.indexOf(t) >= 0 || /^(?:و|من)$/.test(t); }); }
+    if (!ok) {                                   // «الأمثال والحكم»: كل كلماته أسماء أنواع أو حشو ← النوع الأول
+      if (!bs.every(function (t) { return all[t] || FILLER.indexOf(t) >= 0 || /^(?:و|من)$/.test(t); }) || !bs.some(function (t) { return all[t]; })) return null;
+      var first = bs.filter(function (t) { return all[t]; })[0];
+      kd = detectKind(first, true); ok = !!kd;
+    }
+    return ok ? kd : null;
   }
 
   /* ====== تكميل المعنى داخل المربّع: كلمات بسيطة فقط ليُفهم البند عند الرجوع إليه، وبلا زيادة من عندنا ======
@@ -437,12 +444,13 @@
     SUBJECTS.forEach(function (s) { var sc = subjectScore(s, n); if (sc.distinct > bd || (sc.distinct === bd && sc.total > bt)) { bd = sc.distinct; bt = sc.total; best = s.name; } });
     var ts = topicScores(n); Object.keys(ts).forEach(function (t) { if (TOPIC_LIST[t] && ts[t] > bd) { bd = ts[t]; bt = ts[t]; best = TOPIC_LIST[t]; } });
     var name = bd >= 1 ? best : null;
-    if (!name) {                                           // موضوع غير معروف: أبرز كلمة بميزان التكرار والموضع والطول
+    if (!name && tokens(n).length >= 9) {                  // موضوع غير معروف في نص طويل بما يكفي: أبرز اسم فيه بميزان التكرار والموضع والطول (والنص القصير المجهول يذهب إلى «فوائد» فلا تُسمّى قائمة بكلمة عشوائية)
       var toks = raw.replace(/[\u064B-\u065F\u0670\u0640]/g, '').split(/[^\u0621-\u064A]+/).filter(Boolean), freq = {}, firstAt = {};
       toks.forEach(function (t, i) { var ks = keys(norm(t)); if (ks.length) { var k = ks[0]; freq[k] = (freq[k] || 0) + 1; if (firstAt[k] === undefined) firstAt[k] = { i: i, t: t }; } });
       var top = null, ts2 = -1;
       Object.keys(freq).forEach(function (k) {
-        if (k.length < 4 || GENERIC_WORDS[k] || /^[يتن][\u0621-\u064A]{3,}$/.test(k)) return;
+        if (k.length < 4 || GENERIC_WORDS[k] || /^[يتن][\u0621-\u064A]{3,}$/.test(k) || /\u0648\u0627$/.test(firstAt[k].t)) return;
+        if (!/^(?:\u0648|\u0641|\u0628|\u0643|\u0644)?\u0627\u0644/.test(firstAt[k].t) && freq[k] < 2) return;                         // الاسم المعرّف أو المكرَّر فقط، فلا تُسمّى قائمة بفعل مثل «اتفق»
         var sc2 = freq[k] * 2 + (k.length >= 5 ? 1 : 0) + (firstAt[k].i < toks.length / 3 ? 1.5 : 0) - firstAt[k].i * 0.05;
         if (sc2 > ts2) { ts2 = sc2; top = firstAt[k].t; }
       });
@@ -465,6 +473,10 @@
       lines++;
       if (RULE_LINE.test(line)) { dropped = true; continue; }
       var h = asHeading(line, cats);
+      if (h === null && line.length <= 32) {                                                          // سطر هو اسم نوع وحده («أمثال») ولو بلا نقطتين: توجيه لما بعده
+        var lk0 = labelKind(line.replace(BULLET, '').trim());
+        if (lk0) { dropped = true; kh = lk0; hint = null; continue; }
+      }
       if (h !== null) {
         if (isRouteHead(h, cats)) { dropped = true; hint = listHits(norm(h), cats)[0]; kh = null; continue; }   // توجيه إلى قائمة
         var lk = labelKind(h); if (lk) { dropped = true; kh = lk; hint = null; continue; }                          // توجيه إلى نوع («حكم:» ثم بنود): كل بند في قائمة ذلك النوع
@@ -492,7 +504,7 @@
       if (it.block) { var bo = { text: it.t, hint: it.hint, head: it.head }; if (it.kh) bo.kh = it.kh; if (it.raw) bo.raw = it.raw; out.push(bo); continue; }
       var nx = items[a + 1];
       if (it.lead && nx && !nx.block) { nx.t = it.t + ' ' + nx.t; continue; }
-      if (wordCount(it.t) < 3) {
+      if (wordCount(it.t) < 3 && !it.kh) {                                    // تحت عنوان نوع (أمثال، حكم…) كل سطر بند مستقل مهما قصر
         var pv = out[out.length - 1];
         if (pv && !pv.head) { pv.text += ' ' + it.t; continue; }
         if (nx && !nx.block) { nx.t = it.t + ' ' + nx.t; continue; }
