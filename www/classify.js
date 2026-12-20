@@ -220,6 +220,18 @@
     return ok ? kd : null;
   }
 
+  /* عنوان مربّع من مضاف ومضاف إليه («علامات الرؤيا الصادقة»، «آداب المجالس»): المضاف الأول هو نوع الكلام فتُسمّى به قائمته (علامات، آداب)
+     بشرط أن يكون اسمًا نكرة (لا فعلًا ولا أداة ولا معرَّفًا بأل). تُستعمل القائمة الموجودة بالاسم نفسه إن وُجدت. */
+  var HEAD_STOP = norm('هل ما ماذا كيف لماذا متى اين من في علي الي عن مع بين هذا هذه ذلك تلك كل بعض غير بدون حول عند ثم او ان انه لا لم لن قد').split(' ');
+  function headList(head, cats) {
+    var raw = String(head || '').replace(/[\u064B-\u065F\u0670\u0640]/g, '').trim(), w = raw.split(/\s+/).filter(Boolean);
+    if (w.length < 2 || w.length > 6) return null;
+    var f = w[0], nf = norm(f);
+    if (/^(?:\u0648|\u0641|\u0628|\u0643|\u0644)?\u0627\u0644/.test(f) || nf.length < 3 || HEAD_STOP.indexOf(nf) >= 0 || GENERIC_WORDS[nf]) return null;
+    if (/^[\u0648\u0641]?[\u064A\u062A\u0646][\u0621-\u064A]{3,}$/.test(nf) || /\u0648\u0627$/.test(nf) || /^[\u0623\u0627]?(?:ست|قد)/.test(nf)) return null;   // فعل مضارع أو ماضٍ بصيغة الجمع
+    var id = catByTopicName(f, cats); return id ? { id: id } : { name: f };
+  }
+
   /* ====== تكميل المعنى داخل المربّع: كلمات بسيطة فقط ليُفهم البند عند الرجوع إليه، وبلا زيادة من عندنا ======
      ١) بند فرعي تحت سطر ينتهي بنقطتين («3. يأخذ التفسير من:» ثم «1- القرآن الكريم») ← «1- يأخذ التفسير من القرآن الكريم».
      ٢) عنوان ينتهي بحرف جر («يأخذ التفسير من:») ← يُلحق بكل بند ناقص.
@@ -259,6 +271,7 @@
   }
   /* هل السطر عنوان؟ يعيد نصّه بلا زخرفة ولا نقطتين، أو null */
   function asHeading(line, cats) {
+    var lead = /^[:\uFF1A]\s*(\S[^:\uFF1A]{0,60})$/.exec(line); if (lead && wordCount(lead[1]) <= 5) return lead[1].trim();   // «:الأمثال» (النقطتان قبل الكلمة سهوًا)
     if (/^#{1,6}\s+\S/.test(line)) return line.replace(/^#{1,6}\s+/, '').trim();
     var m = DECO.exec(line); if (m && wordCount(m[1]) <= 6) return m[1];
     var plain = line.replace(BULLET, '').trim();
@@ -298,6 +311,7 @@
     { id: 'nasaih', name: 'نصائح ووصايا', alias: 'نصائح نصيحه نصايح وصايا وصيه', sub: 'وصايا ناصحة تُهدى إلى القارئ إهداء المحبّ المشفق', re: /^(?:ال)?(?:نصيحه|نصائح|نصايح|وصيه|وصايا)(?: |$)/ },
     { id: 'qasas', name: 'قصص', alias: 'قصص قصه', sub: 'قصصٌ وأخبارٌ فيها للمعتبر عبرة، وللمتأمّل بصيرة', re: /^(?:ال)?(?:قصه|قصص)(?: |$)/ },
     { id: 'asila', name: 'أسئلة وأجوبة', alias: 'اسيله سوال', sub: 'أسئلةٌ وأجوبتها، فالسؤال مفتاح العلم وبابه', re: /^(?:ال)?(?:اسيله|سوال)(?: |$)/ },
+    { id: 'turuq', name: 'طرق ومناهج', alias: 'طرق طريقه مناهج منهج اساليب اسلوب وسايل وسيله', sub: 'طرقٌ تُسلك ومناهجُ تُتّبع، يُهتدى بها إلى المقصود ويُستعان بها على الفهم', re: /^(?:ال)?(?:طرق|طريقه|مناهج|منهج|اساليب|اسلوب|وسايل|وسيله)(?: |$)/ },
     { id: 'furuq', name: 'فروق', alias: 'فروق فرق', sub: 'تمييزٌ بين متشابهات تتقارب ألفاظها وتتباعد معانيها', re: /^(?:ال)?فروق(?: |$)|^(?:ال)?فرق بين(?: |$)/ },
     { id: 'dawabit', name: 'ضوابط', alias: 'ضوابط ضابط', sub: 'ضوابطُ تحصر الفروع وتجمع الأطراف المتناثرة', lab: '(?:ال)?(?:ضابط|ضوابط)' },
     { id: 'mustalahat', name: 'مصطلحات', alias: 'مصطلحات مصطلح', sub: 'ألفاظٌ لها في الاصطلاح معانٍ خاصة يُحتاج إلى بيانها', lab: '(?:ال)?(?:مصطلح|مصطلحات)' },
@@ -516,6 +530,6 @@
   }
   function split(text, cats) { return parse(text, cats).map(function (x) { return x.text; }); }
 
-  var api = { norm: norm, stem: stem, keys: keys, detectKind: detectKind, kindCatId: kindCatId, kindByName: kindByName, KINDS: KINDS, suggestList: suggestList, SUBJECTS: SUBJECTS, looksPoetry: looksPoetry, genreName: genreName, parse: parse, split: split, classify: classify, learn: learn, topicScores: topicScores, topicOf: topicOf, DEFAULTS: DEFAULTS, template: template, TOPICS: TOPICS.map(function (t) { return { id: t.id, name: t.name }; }) };
+  var api = { norm: norm, stem: stem, keys: keys, detectKind: detectKind, kindCatId: kindCatId, kindByName: kindByName, headList: headList, KINDS: KINDS, suggestList: suggestList, SUBJECTS: SUBJECTS, looksPoetry: looksPoetry, genreName: genreName, parse: parse, split: split, classify: classify, learn: learn, topicScores: topicScores, topicOf: topicOf, DEFAULTS: DEFAULTS, template: template, TOPICS: TOPICS.map(function (t) { return { id: t.id, name: t.name }; }) };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Classify = api;
 })(typeof window !== 'undefined' ? window : globalThis);

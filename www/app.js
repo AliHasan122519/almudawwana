@@ -173,6 +173,8 @@
     var kd = C.detectKind(head || text, !!head); if (kd) return kindList(kd, created);
     if (C.genreName && C.genreName(text)) { var gl = subjectList(text, created); if (gl) return gl; }   // شكل النص (شعر/آية/حديث) يسبق إشارات القوائم الأصلية
     if (r.fit) return builtinList(r.cat, created);
+    if (head && C.headList) { var hl = C.headList(head, state.cats); if (hl) {   // عنوان مربّع «طرق استقراء…»: قائمته باسم نوعه (طرق)
+      if (hl.id) return hl.id; var hc = { id: 'c' + uid(), name: hl.name, builtin: false, kw: {}, auto: true }; state.cats.push(hc); created.push(hc); return hc.id; } }
     return subjectList(head ? head + '\n' + text : text, created) || builtinList('fawaid', created);
   }
 
@@ -191,7 +193,7 @@
       var r = C.classify(full, state.cats, { topics: state.topics, notes: made.concat(state.notes) });
       state.topics = r.allTopics;
       var to = routeList(part.text, part.hint, part.head, r, created, part.kh);
-      var nn = { id: uid(), cat: to, text: part.text, ts: ts + (parts.length - i), topic: r.topic || null }; if (part.head) nn.head = part.head; if (part.raw) nn.raw = part.raw; made.push(nn);
+      var nn = { id: uid(), cat: to, text: part.text, ts: ts + i, topic: r.topic || null }; if (part.head) nn.head = part.head; if (part.raw) nn.raw = part.raw; made.push(nn);
       counts[to] = (counts[to] || 0) + 1;
     });
     state.notes = made.concat(state.notes);
