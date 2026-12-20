@@ -92,6 +92,7 @@ html[data-theme="dark"] .note { background: color-mix(in oklch, var(--card) 90%,
 .blog-row { display: flex; align-items: center; gap: .4rem; } .blog-row .blog-pick { flex: 1; min-width: 0; justify-content: space-between; } .blog-row input { flex: 1; min-width: 0; } .blog-row .go { width: auto; padding: 0 1rem; }
 .blog-row .icon-btn[disabled] { opacity: .35; }
 .blog-pick .cnt { margin-inline-start: .6rem; }
+.blog-clear { margin-top: .9rem; color: var(--destructive); border: 1px solid currentColor; justify-content: center; } .blog-clear[disabled] { opacity: .4; }
 .blog-add { display: flex; gap: .4rem; margin-top: .4rem; } .blog-add input { flex: 1; min-width: 0; } .blog-add .go { width: auto; padding: 0 1.1rem; }
 .blog-pick .cnt { min-width: 1.7rem; height: 1.7rem; padding: 0 .45rem; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: .85rem; font-weight: 700; font-family: Arial, sans-serif; background: rgba(201, 162, 74, .22); color: #a8842f; }
 

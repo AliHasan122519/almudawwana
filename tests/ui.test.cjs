@@ -150,6 +150,19 @@ let ok = 0, bad = 0; const check = (name, cond) => { console.log((cond ? 'OK   '
   await p.click('#book'); await p.waitForFunction(() => document.querySelectorAll('.book-host .pagedjs_page').length > 4, null, { timeout: 20000 }); await p.waitForTimeout(300);
   check('كتاب المدوّنة الجديدة باسم يناسب مادتها (الرؤى)', /الرؤى|الرؤيا|الأحلام|التعبير|الرؤي/.test(await p.evaluate(() => document.querySelector('.cover-title').textContent)));
   await p.goBack(); await p.waitForTimeout(300);
+  // حذف كل محتوى المدوّنة الحالية والبدء من جديد: بتأكيد، والإلغاء لا يحذف، و«تراجع» يعيد كل شيء
+  const nBefore = (await names()).length;
+  await p.click('#blog'); await p.waitForTimeout(150);
+  check('زر حذف كل المحتوى موجود ومفعّل', (await p.$$('.blog-clear:not([disabled])')).length === 1);
+  await p.click('.blog-clear'); await p.waitForTimeout(150);
+  check('يطلب تأكيدًا برسالة فيها عدد المعلومات', (await p.textContent('.dlg-note.strong >> nth=-1')).includes('معلومة'));
+  await p.click('.dlg .drawer-item >> nth=-1'); await p.waitForTimeout(150);
+  check('الإلغاء لا يحذف شيئًا', (await names()).length === nBefore && nBefore > 0);
+  await p.click('.blog-clear'); await p.waitForTimeout(150); await p.click('.dlg .go.danger'); await p.waitForTimeout(300);
+  check('بعد التأكيد: المدوّنة فارغة تمامًا ويبقى اسمها', (await names()).length === 0 && (await p.$$('#cats .cnt')).length === 0 && (await p.textContent('#blog-name')) === 'تعبير الرؤى');
+  check('يظهر «حُذف كل محتوى» مع تراجع', (await p.textContent('#toast')).includes('حُذف كل محتوى'));
+  await p.click('#toast .toast-act'); await p.waitForTimeout(300);
+  check('«تراجع» يعيد كل القوائم والمعلومات', (await names()).length === nBefore);
   await p.click('#blog'); await p.waitForTimeout(150); await p.click('.blog-row:first-of-type .blog-pick'); await p.waitForTimeout(250);
   check('الرجوع إلى المدوّنة الأولى بمعلوماتها', (await p.textContent('#blog-name')) === 'مدونتي' && (await p.$$('#cats .cnt')).length > 0);
   await p.click('#blog'); await p.waitForTimeout(150); await p.click('.blog-row:nth-of-type(2) button[aria-label="حذف المدونة"]'); await p.waitForTimeout(150);

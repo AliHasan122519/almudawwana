@@ -481,6 +481,18 @@
     var b = store.blogs.filter(function (x) { return x.id === id; })[0]; if (!b) return;
     blog = b; store.active = b.id; state = b.state; bookSet = b.book; setChosen(null); save(); renderCats(); paintBlog();
   }
+  /* يفرّغ المدوّنة الحالية من قوائمها ومعلوماتها وموضوعاتها وعنوان كتابها، ويعرض «تراجع» يعيد كل شيء */
+  function clearBlogContent() {
+    var snap = JSON.stringify({ state: state, book: bookSet });
+    state.cats = []; state.notes = []; state.topics = {};
+    blog.book = normBook({ author: bookSet.author, theme: bookSet.theme }); bookSet = blog.book;
+    setChosen(null); save(); renderCats();
+    toast('حُذف كل محتوى «' + blog.name + '»', { label: 'تراجع', fn: function () {
+      var o = JSON.parse(snap), st = sane(o.state);
+      state.cats = st.cats; state.notes = st.notes; state.topics = st.topics;
+      blog.book = normBook(o.book); bookSet = blog.book; save(); renderCats();
+    } });
+  }
   function blogsDialog() {
     var d = dialog(); pushLayer(d.back);
     function nameTaken(name, except) { var n = C.norm(name); return store.blogs.some(function (b) { return b !== except && C.norm(b.name) === n; }); }
@@ -525,6 +537,14 @@
       }
       ok.addEventListener('click', create); inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); create(); } });
       add.appendChild(inp); add.appendChild(ok); box.appendChild(add);
+      /* تفريغ محتوى المدوّنة الحالية كله والبدء من جديد (تبقى المدوّنة باسمها وبمؤلف كتابها وتصميمه) */
+      var clr = el('button', 'drawer-item blog-clear'); clr.type = 'button';
+      clr.appendChild(el('span', 'drawer-label', 'حذف كل محتوى «' + blog.name + '» والبدء من جديد'));
+      clr.disabled = !state.notes.length && !state.cats.length; if (clr.disabled) clr.setAttribute('aria-disabled', 'true');
+      clr.addEventListener('click', function () {
+        confirmDialog('حذف كل المحتوى', function () { closeTop(); clearBlogContent(); }, 'ستُحذف كل قوائم «' + blog.name + '» وكل معلوماتها (' + state.notes.length + ' معلومة) وموضوعاتها وعنوان كتابها، وتبقى المدوّنة فارغة لتبدأ من جديد.');
+      });
+      box.appendChild(clr);
     }
     paint();
   }
