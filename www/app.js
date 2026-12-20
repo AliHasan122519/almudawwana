@@ -169,6 +169,7 @@
      ولا تُنشأ قائمة إلا لنص يحتاجها (والمدوّنة تبدأ فارغة). */
   function routeList(text, hint, head, r, created, kh) {
     if (hint && cat(hint)) return hint;
+    if (hint && C.DEFAULTS.some(function (d) { return d.id === hint; })) return builtinList(hint, created);   // «قواعد:» توجّه إلى قائمة «قواعد» وتُنشأ عند الحاجة
     if (kh) return kindList(kh, created);
     var kd = C.detectKind(head || text, !!head); if (kd) return kindList(kd, created);
     if (C.genreName && C.genreName(text)) { var gl = subjectList(text, created); if (gl) return gl; }   // شكل النص (شعر/آية/حديث) يسبق إشارات القوائم الأصلية

@@ -35,5 +35,13 @@ const srv = http.createServer((q, r) => { let f = path.join(ROOT, decodeURICompo
   const cnt = (st) => st.cats.map((c) => c.name + ':' + st.notes.filter((n) => n.cat === c.id).length).sort().join('|');
   T('لصق الجوال (علامات اتجاه + CRLF + مسافات غير منقسمة) يوزّع كما اللصق العادي تمامًا', cnt(s2) === cnt(s), cnt(s2));
   T('ولا علامات خفية في المخزَّن', !s2.notes.some((n) => /[\u200B-\u200F\u202A-\u202E\u00A0\r]/.test(n.text + (n.head || ''))), '');
+  // شروح الأصول والقواعد والطرق: عنوان لكل قائمة («أصول:» «قواعد:» «طرق ومناهج:») وتحته شروح كل واحد منها في سطر واحد، تذهب إلى قائمتها
+  const ctx3 = await b.newContext({ viewport: { width: 400, height: 800 } }); const p3 = await ctx3.newPage();
+  await ctx3.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "window.MDW_CONFIG = { updateRepo: '' };" }));
+  await p3.goto('http://127.0.0.1:' + srv.address().port + '/index.html'); await p3.waitForTimeout(500);
+  await p3.fill('#note', fs.readFileSync(path.join(__dirname, 'fixtures/explanations-text.txt'), 'utf8')); await p3.click('#plus'); await p3.waitForTimeout(700);
+  const s3 = JSON.parse(await p3.evaluate(() => localStorage.getItem('mdw-store-v2'))).blogs[0].state;
+  T('الشروح: ثلاث قوائم فقط (أصول ١٠، قواعد ١٣، طرق ومناهج ١١) بلا تقطيع ولا قوائم عشوائية', cnt(s3) === ['أصول:10', 'قواعد:13', 'طرق ومناهج:11'].sort().join('|'), cnt(s3));
+  T('كل شرح معلومة واحدة كاملة (لا تُقطَّع الأسطر الطويلة تحت العنوان)', s3.notes.every((n) => !/\n/.test(n.text) && n.text.length > 60) && s3.notes.some((n) => n.text.length > 140), '');
   console.log(ok + ' نجح، ' + bad + ' فشل'); await b.close(); srv.close(); process.exit(bad ? 1 : 0);
 })();

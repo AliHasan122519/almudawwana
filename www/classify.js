@@ -216,7 +216,7 @@
     var toks = tokens(norm(h)); if (!toks.length || toks.length > 3) return null;
     var kd = detectKind(h, true), ok;
     var all = {}; KINDS.forEach(function (k) { k.alias.forEach(function (a) { all[a] = 1; }); });
-    var bs = toks.map(function (t) { return bare(t.replace(/^\u0648(?=\u0627\u0644)/, '')); });
+    var bs = toks.map(function (t) { var b = bare(t.replace(/^\u0648(?=\u0627\u0644)/, '')); return !all[b] && /^\u0648./.test(b) && all[b.slice(1)] ? b.slice(1) : b; });   // «ومناهج» ← «مناهج»
     if (kd) { var k = KINDS.filter(function (x) { return x.id === kd.id; })[0]; ok = bs.every(function (t) { return k.alias.indexOf(t) >= 0 || FILLER.indexOf(t) >= 0 || /^(?:و|من)$/.test(t); }); }
     if (!ok) {                                   // «الأمثال والحكم»: كل كلماته أسماء أنواع أو حشو ← النوع الأول
       if (!bs.every(function (t) { return all[t] || FILLER.indexOf(t) >= 0 || /^(?:و|من)$/.test(t); }) || !bs.some(function (t) { return all[t]; })) return null;
@@ -484,6 +484,8 @@
   function parse(text, cats) {
     var raw = clean(text).trim();
     if (!raw) return [];
+    cats = (cats || []).slice();                                   // أسماء القوائم الأربع الأصلية توجّه ولو لم تُنشأ بعد («قواعد:» «أصول:»)
+    DEFAULTS.forEach(function (d) { if (!cats.some(function (c) { return c.id === d.id; })) cats.push({ id: d.id, name: d.name, builtin: true, kw: {} }); });
     var L = raw.split('\n').map(function (x) { return x.trim(); });
     var items = [], hint = null, kh = null, dropped = false, lines = 0, i = 0;
     function isSkippable(x) { return !x || RULE_LINE.test(x); }
@@ -514,7 +516,7 @@
         line = rest; dropped = true;
       }
       var colon = /[:\uFF1A]\s*$/.test(line);
-      var sents = line.length > 140 ? line.replace(/([.!?\u061F\u06D4])(\s+)/g, '$1\u0001').split('\u0001').map(function (x) { return x.trim(); }).filter(Boolean) : [line];
+      var sents = line.length > 140 && !kh && !hint ? line.replace(/([.!?\u061F\u06D4])(\s+)/g, '$1\u0001').split('\u0001').map(function (x) { return x.trim(); }).filter(Boolean) : [line];
       if (sents.length < 2) sents = [line];
       sents.forEach(function (x, k) { items.push({ t: x, hint: hint, kh: kh, lead: colon && k === sents.length - 1 }); });
     }
