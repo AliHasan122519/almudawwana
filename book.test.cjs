@@ -21,7 +21,7 @@ T('لكل مادة هدف رابط واحد على أول عنصر فيها', m.
 const allHrefs = Array.from(html.matchAll(/href="#([^"]+)"/g)).map(x => x[1]);
 const allIds = new Set(Array.from(html.matchAll(/ id="([^"]+)"/g)).map(x => x[1]));
 T('كل رابط داخلي له هدف موجود', allHrefs.length > 30 && allHrefs.every(h => allIds.has(h)), allHrefs.filter(h => !allIds.has(h)).join());
-T('غلاف وصفحة عنوان وتقديم وفهرس وخاتمة', ['id="cover"', 'id="titlepage"', 'id="preface"', 'id="toc"', 'id="colophon"', 'id="backcover"', 'id="idx"'].every(x => html.includes(x)));
+T('غلاف وصفحة عنوان وتقديم وفهرس وخاتمة', ['id="cover"', 'id="titlepage"', 'id="preface"', 'id="toc"', 'id="colophon"', 'id="backcover"'].every(x => html.includes(x)));
 T('رابط فهرس لكل باب', m.chapters.every(c => html.includes('href="#' + c.id + '"')));
 T('عنوان الكتاب والمؤلف يظهران', html.includes('عنوان تجريبي') && html.includes('فلان'));
 const text = html.replace(/<[^>]+>/g, ' ');
@@ -65,7 +65,7 @@ T('متغيرات وقواعد الطباعة', S.rootVars('khadra').includes('-
   const a2 = K.render(m, { title: 'الدرر المنثورة في الفقه', author: 'فلان', nbName: 'الفقه' });
   const a3 = K.render(m, { title: 'البدر المنير في تعبير الرؤيا', author: 'فلان', nbName: 'الرؤى' });
   const p1 = sec(a1, 'front preface'), p2 = sec(a2, 'front preface'), c1 = sec(a1, 'colophon'), c2 = sec(a2, 'colophon');
-  T('مقدّمة مطوّلة بصيغة الحمد والصلاة وأما بعد', p1.includes('الحمد لله') && /أما بعد|وبعد/.test(p1) && p1.includes('منهج الترتيب') && p1.split(/\s+/).length > 110, p1.slice(0, 80));
+  T('مقدّمة مطوّلة بصيغة الحمد والصلاة وأما بعد', p1.includes('الحمد لله') && /أما بعد|وبعد/.test(p1) && p1.split(/\s+/).length > 110, p1.slice(0, 80));
   T('مقدّمة كل كتاب تختلف عن غيره', p1 !== p2 && c1 !== c2, '');
   T('ثباتها للكتاب نفسه', sec(a1, 'front preface') === sec(a3, 'front preface') && sec(a1, 'colophon') === sec(a3, 'colophon'), '');
   T('اسم الكتاب يرد في المقدّمة والخاتمة', p1.includes('البدر المنير في تعبير الرؤيا') && (c1.includes('البدر المنير في تعبير الرؤيا') || c1.includes('وكان الفراغ منه')), '');
@@ -77,5 +77,56 @@ T('متغيرات وقواعد الطباعة', S.rootVars('khadra').includes('-
 function hsl(h) { const n = parseInt(h.slice(1), 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn; return { l, s: d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1)) }; }
 T('ألوان العناوين والغلاف داكنة هادئة لا فاقعة', Object.values(S.THEMES).every(th => ['accent', 'hi', 'cloth', 'ink'].every(k => { const x = hsl(th.v[k]); return x.l < 0.34 && x.s < 0.62; })), JSON.stringify(Object.keys(S.THEMES).map(id => ['accent', 'cloth'].map(k => hsl(S.THEMES[id].v[k])))));
 T('ورق فاتح دافئ بلا تشبّع', Object.values(S.THEMES).every(th => { const x = hsl(th.v.page); return x.l > 0.88 && x.s < 0.5; }));
+// الطبعة الرسمية: فهرس عميق بلا أرقام ولا فهرس كلمات
+{
+  const tocHtml = (html.match(/<nav class="front toc">[\s\S]*?<\/nav>/) || [''])[0];
+  T('لا فهرس للكلمات الدالة ولا أرقام مواد', !html.includes('id="idx"') && !html.includes('فهرس الكلمات الدالة') && !html.includes('class="en"') && !/class="nl"/.test(html));
+  T('الفهرس عميق: سطر رابط لكل مادة بعنوانها', m.entries.every(e => tocHtml.includes('href="#' + e.id + '"')) && (tocHtml.match(/class="t3/g) || []).length === m.entries.length);
+  T('لا أعداد بجوار أسماء الأبواب في الفهرس ولا في افتتاحياتها', !/class="cnt"/.test(tocHtml) && !html.includes('chap-count'));
+  const pre = (html.match(/id="preface"[\s\S]*?<\/section>/) || [''])[0].replace(/<[^>]+>/g, ' ');
+  T('المقدمة تخاطب القارئ وتشتمل على خطبة وفضل وتسمية ودعاء', /أيها القارئ|يا من بين يديه|فيا أيها القارئ|فإذا قرأتَ|وأوصيك/.test(pre) && pre.includes('أما بعد') || /وبعد/.test(pre));
+  const pres = new Set(['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح'].map(x => (K.render(m, { title: 'كتاب ' + x, author: '' }).match(/id="preface"[\s\S]*?<\/section>/) || [''])[0]));
+  T('المقدمة تختلف من كتاب إلى آخر (٥ نصوص مختلفة على الأقل من ٨)', pres.size >= 5, pres.size);
+}
+
+// تدقيق طباعي ومربّعات جانبية
+{
+  T('تدقيق الترقيم العربي والتنصيص والفراغات', K.tidy('قال ,"الصبر" جميل ;أليس كذلك ?  نعم ( كذا ) ،  ان شاء الله') === 'قال، «الصبر» جميل؛ أليس كذلك؟ نعم (كذا)، إن شاء الله', K.tidy('قال ,"الصبر" جميل ;أليس كذلك ?  نعم ( كذا ) ،  ان شاء الله'));
+  T('التدقيق لا يمسّ الإنجليزية ولا الأرقام', K.tidy('version 1.5, ok; fine?') === 'version 1.5, ok; fine?' && K.tidy('3.5 و 2,5') === '3.5 و 2,5', K.tidy('3.5 و 2,5'));
+  const bh = K.bodyHTML('تنبيه: لا تقس غير المتشابهين\nنص عادي بعده\nمهم جدا - احفظ هذا الأصل', '', '', ' id="e9"');
+  T('سطر «تنبيه:» و«مهم جدا -» يصيران مربّعين جانبيين', (bh.match(/<aside/g) || []).length === 2 && bh.includes('co-t">تنبيه<') && bh.includes('مهم جدًّا') && bh.includes('<aside id="e9" class="callout warn"'), bh.slice(0, 200));
+  T('«القاعدة:» و«الأمر مهم:» ليسا مربّعين', !K.bodyHTML('القاعدة: لا ضرر ولا ضرار\nالأمر مهم: جدا', '', '', '').includes('<aside'));
+  const m2 = K.collect({ cats: [{ id: 'c1', name: 'تنبيهات', builtin: false, kw: {} }], notes: [{ id: 'n1', cat: 'c1', text: 'تنبيه: انتبه من الغلط', ts: 1 }, { id: 'n2', cat: 'c1', text: 'مهم: احفظه', ts: 2 }], topics: {} });
+  const h2 = K.render(m2, { title: 'ت', author: '' });
+  T('المقدمة تذكر المربّعات الجانبية حين توجد، والكتاب يحتويها', h2.includes('class="callout') && h2.includes('مربّعاتٍ جانبية'), '');
+  T('عنوان الباب يبقى بوصفه البليغ لنوعه (تنبيهات)', h2.includes('تنبيهاتٌ تدفع الغلط'), '');
+}
+
+// الشواهد منصوصة ضمن بلاغة المقدمة والخاتمة، ولا أثر لعبارات تدلّ على أنه مولَّد آليًّا
+{
+  const pre = (html.match(/id="preface"[\s\S]*?<\/section>/) || [''])[0];
+  const col = (html.match(/class="colophon"[\s\S]*?<\/section>/) || [''])[0];
+  T('المقدمة تحوي آية منصوصة بين ﴿ ﴾ وحديثًا منصوصًا بين « » مع عزوهما', /\uFD3F[^\uFD3E]{8,}\uFD3E/.test(pre) && /«[^»]{12,}»[^<]{0,6}\(رواه|\(متفق/.test(pre), pre.slice(0, 120));
+  T('الخاتمة فيها شاهد منصوص كذلك', /\uFD3F[^\uFD3E]{8,}\uFD3E|«[^»]{12,}»/.test(col), col.slice(0, 100));
+  const dm = K.SHAHID.dreams;
+  T('آيات المجال بنصها العثماني (الزمر ٤٢)', dm.open.includes('ٱللَّهُ يَتَوَفَّى ٱلْأَنفُسَ حِينَ مَوْتِهَا') && dm.open.includes('الزمر: ٤٢'), '');
+  T('لا ذكر لأداة أو ذكاء اصطناعي ولا تواريخ آلية في الكتاب', !/Paged|ذكاء|اصطناع|مولَّد|دُوِّنت في|مفتوحة المصدر/.test(html), (html.match(/Paged|ذكاء|اصطناع|مولَّد|دُوِّنت في|مفتوحة المصدر/) || [''])[0]);
+  const dr = { cats: [{ id: 'c1', name: 'تعبير الرؤى', builtin: false, kw: {} }], notes: [1, 2, 3, 4].map(i => ({ id: 'n' + i, cat: 'c1', text: 'من رأى في منامه رؤيا تعبير ' + i + ' للرؤى والمنامات والأحلام وتفسيرها', ts: i })), topics: {} };
+  const hd2 = K.render(K.collect(dr), { title: 'الرؤى', author: '' });
+  T('الاستهلال آية تناسب المجال (يوسف: ١٠١ للرؤى) وخطبة الرؤى بآية الزمر', (hd2.match(/id="epigraph"[\s\S]*?<\/section>/) || [''])[0].includes('تَأْوِيلِ') && hd2.includes('يَتَوَفَّى ٱلْأَنفُسَ'), '');
+}
+
+// التعميم: لكل مجال شواهده بنصوص صحيحة، وكتاب بلا مجال معروف يأخذ شواهد العلم والكتابة
+{
+  const ids = Object.keys(K.SHAHID);
+  T('شواهد لأكثر من ثلاثين مجالًا', ids.length >= 30, ids.length);
+  T('كل مجال فيه شاهد منصوص (آية أو حديث)، وآية الاستهلال معروفة', ids.every(id => { const x = K.SHAHID[id]; return /\uFD3F[^\uFD3E]{6,}\uFD3E|«[^»]{8,}»/.test(x.open + x.ev + x.dua) && K.VS[x.epi]; }), ids.filter(id => !K.VS[K.SHAHID[id].epi]).join());
+  T('كل آية لها عزو (سورة: رقم) وكل حديث له راوٍ', Object.values(K.VS).every(v => /: [٠-٩]+/.test(v[1])) && Object.values(K.HD).every(h => /^رواه|^متفق/.test(h[1])), '');
+  const odd = { cats: [{ id: 'c1', name: 'الكراكيب', builtin: false, kw: {} }], notes: [{ id: 'n1', cat: 'c1', text: 'الكراكيب تملأ العلية منذ سنين', ts: 1 }, { id: 'n2', cat: 'c1', text: 'ورثنا الكراكيب عن الجدّ', ts: 2 }], topics: {} };
+  const ho = K.render(K.collect(odd), { title: 'كراكيب', author: '' });
+  const po = (ho.match(/id="preface"[\s\S]*?<\/section>/) || [''])[0];
+  T('كتاب بموضوع غير معروف: مقدمة وخاتمة بشواهد العلم والكتابة', /\uFD3F[^\uFD3E]{8,}\uFD3E/.test(po) && /«[^»]{10,}»/.test(po) && !/الزمر|يوسف: ٤٣|الرؤيا/.test(po), po.slice(0, 80));
+}
+
 console.log(ok + ' نجح، ' + bad + ' فشل');
 process.exit(bad ? 1 : 0);

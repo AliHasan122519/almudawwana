@@ -1,8 +1,16 @@
 /* اختبار الواجهة: NODE_PATH=$(npm root -g) node tests/ui.test.cjs */
-const { chromium } = require('playwright'); const path = require('path');
-const URL = 'file://' + path.resolve(__dirname, '../www/index.html');
+const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs'); const http = require('http');
+/* يُخدَّم مجلد www عبر خادم محلي بدل file:// فيستقرّ التخزين المحلي بين إعادة التحميل (مصدر http ثابت) */
+const ROOT = path.resolve(__dirname, '../www'); let URL = '';
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.svg': 'image/svg+xml', '.png': 'image/png' };
+const server = http.createServer((q, r) => {
+  let f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); if (f.endsWith(path.sep)) f += 'index.html';
+  if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); }
+  r.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
+});
 let ok = 0, bad = 0; const check = (name, cond) => { console.log((cond ? 'OK   ' : 'FAIL ') + name); cond ? ok++ : bad++; };
 (async () => {
+  await new Promise((res) => server.listen(0, '127.0.0.1', res)); URL = 'http://127.0.0.1:' + server.address().port + '/index.html';
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 400, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'] }); const p = await ctx.newPage();
   // نسخة وهمية من إضافة التحديث الأصلية (على الجهاز تنفّذها Java)
   await ctx.addInitScript(() => {
@@ -190,6 +198,14 @@ let ok = 0, bad = 0; const check = (name, cond) => { console.log((cond ? 'OK   '
   check('نص طويل بنوعين: تُنشأ القائمتان اللازمتان فقط', (await names()).includes('تعريفات') && (await names()).includes('شروط') && (await names()).length === cats0 + 4 && (await p.textContent('#toast')).includes('أُنشئت قوائم'));
   await p.click('#toast .toast-act'); await p.waitForTimeout(250);
   check('التراجع يحذف القوائم التي أنشأتها تلك الإضافة', !(await names()).includes('تعريفات') && !(await names()).includes('شروط') && (await names()).includes('أمثلة'));
+  await p.fill('#note', 'الحكم:\n- من صبر ظفر\n- القناعة كنز لا يفنى'); await p.click('#plus'); await p.waitForTimeout(300);
+  check('عنوان «الحكم:» ينشئ قائمة «حكم» وتدخل فيها كل حكمة', (await names()).includes('حكم') && (await names()).length === cats0 + 3 && (await p.textContent('#toast')).includes('حكم'));
+  await p.click('#toast .toast-act'); await p.waitForTimeout(250);
+  check('التراجع يحذف قائمة «حكم»', !(await names()).includes('حكم') && (await names()).length === cats0 + 2);
+  await p.fill('#note', 'أمثال:\nالصيف ضيعت اللبن\nمن جد وجد'); await p.click('#plus'); await p.waitForTimeout(300);
+  check('عنوان «أمثال:» ينشئ قائمة «أمثال»', (await names()).includes('أمثال') && (await names()).length === cats0 + 3);
+  await p.click('#toast .toast-act'); await p.waitForTimeout(250);
+  check('التراجع يحذف قائمة «أمثال»', !(await names()).includes('أمثال') && (await names()).length === cats0 + 2);
   await p.fill('#note', '');
   // نظّف القائمة التجريبية كي لا تتأثر بقية الاختبارات
   for (let k = 0; k < 2; k++) {
@@ -276,5 +292,5 @@ let ok = 0, bad = 0; const check = (name, cond) => { console.log((cond ? 'OK   '
   const t0 = await p.getAttribute('html', 'data-theme'); await p.click('#theme'); check('تبديل الوضع', (await p.getAttribute('html', 'data-theme')) !== t0);
   await p.screenshot({ path: path.resolve(__dirname, '../shots/main-light.png') });
   check('بلا أخطاء في الصفحة', errs.length === 0); if (errs.length) console.log(errs);
-  console.log(ok + ' نجح، ' + bad + ' فشل'); await b.close(); process.exit(bad ? 1 : 0);
+  console.log(ok + ' نجح، ' + bad + ' فشل'); await b.close(); server.close(); process.exit(bad ? 1 : 0);
 })();

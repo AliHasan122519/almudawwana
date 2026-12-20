@@ -30,7 +30,7 @@
     host.textContent = '';
     var src = document.createElement('div'); src.className = 'bk'; src.setAttribute('dir', 'rtl'); src.setAttribute('lang', 'ar'); src.innerHTML = html;
     var t = src.querySelector('.cover-title'); if (t) { var n = t.textContent.length; if (n > 34) t.classList.add('xlong'); else if (n > 15) t.classList.add('long'); }
-    var out = document.createElement('div'); out.className = 'bk-out'; host.appendChild(out);
+    var out = document.createElement('div'); out.className = 'bk-out'; out.style.direction = 'ltr'; host.appendChild(out);   // Paged.js لا يقسّم الصفحات إن ورث الحاوية اتجاه RTL فيبقى المحتوى الزائد مقصوصًا؛ فالحاوية LTR واتجاه المحتوى RTL في الأسلوب
     return loadFonts(set.theme).then(function () {
       var previewer = new (root.PagedModule || root.Paged).Previewer();
       current = { previewer: previewer, host: host };

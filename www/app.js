@@ -167,9 +167,10 @@
   }
   /* أي قائمة لهذا النص؟ عنوان التوجيه، ثم نوع النص (مثال، تعريف، هامش، تنبيه…)، ثم إشارة القوائم الأصلية وقوائم المستخدم، ثم موضوع النص، وإلا «فوائد».
      ولا تُنشأ قائمة إلا لنص يحتاجها (والمدوّنة تبدأ فارغة). */
-  function routeList(text, hint, head, r, created) {
+  function routeList(text, hint, head, r, created, kh) {
     if (hint && cat(hint)) return hint;
-    var kd = C.detectKind(head || text); if (kd) return kindList(kd, created);
+    if (kh) return kindList(kh, created);
+    var kd = C.detectKind(head || text, !!head); if (kd) return kindList(kd, created);
     if (C.genreName && C.genreName(text)) { var gl = subjectList(text, created); if (gl) return gl; }   // شكل النص (شعر/آية/حديث) يسبق إشارات القوائم الأصلية
     if (r.fit) return builtinList(r.cat, created);
     return subjectList(head ? head + '\n' + text : text, created) || builtinList('fawaid', created);
@@ -189,7 +190,7 @@
       var full = part.head ? part.head + '\n' + part.text : part.text;
       var r = C.classify(full, state.cats, { topics: state.topics, notes: made.concat(state.notes) });
       state.topics = r.allTopics;
-      var to = routeList(part.text, part.hint, part.head, r, created);
+      var to = routeList(part.text, part.hint, part.head, r, created, part.kh);
       var nn = { id: uid(), cat: to, text: part.text, ts: ts + (parts.length - i), topic: r.topic || null }; if (part.head) nn.head = part.head; if (part.raw) nn.raw = part.raw; made.push(nn);
       counts[to] = (counts[to] || 0) + 1;
     });
@@ -629,7 +630,7 @@
       var lt = el('div', 'lt', title); lt.style.fontFamily = v.coverfont + ', serif'; cover.appendChild(lt);
       cover.appendChild(el('div', 'la', b.book.author || ''));
       card.appendChild(cover); card.appendChild(el('span', 'lib-name', b.name));
-      card.appendChild(el('span', 'lib-meta', has ? BC.countText(model.entries.length, BC.GENERIC) + ' · ' + BC.countText(model.chapters.length, { noun: 'بابًا', one: 'باب واحد', du: 'بابان', pl: 'أبواب' }) : 'دوّن معلومة ليتكوّن كتابها'));
+      card.appendChild(el('span', 'lib-meta', has ? model.chapters.slice(0, 3).map(function (c) { return c.name; }).join(' · ') + (model.chapters.length > 3 ? ' …' : '') : 'دوّن معلومة ليتكوّن كتابها'));
       card.setAttribute('aria-label', b.name + ': ' + title);
       card.addEventListener('click', function () {
         if (b !== blog) switchBlog(b.id);

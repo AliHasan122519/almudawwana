@@ -206,6 +206,13 @@
     return toks.every(function (w) { return FILLER.indexOf(w) >= 0 || all.indexOf(w) >= 0; });
   }
 
+  function labelKind(h) {
+    var toks = tokens(norm(h)); if (!toks.length || toks.length > 2) return null;
+    var kd = detectKind(h, true); if (!kd) return null;
+    var k = KINDS.filter(function (x) { return x.id === kd.id; })[0];
+    return toks.map(bare).every(function (t) { return k.alias.indexOf(t) >= 0 || FILLER.indexOf(t) >= 0 || /^(?:و|من)$/.test(t); }) ? kd : null;
+  }
+
   /* ====== تكميل المعنى داخل المربّع: كلمات بسيطة فقط ليُفهم البند عند الرجوع إليه، وبلا زيادة من عندنا ======
      ١) بند فرعي تحت سطر ينتهي بنقطتين («3. يأخذ التفسير من:» ثم «1- القرآن الكريم») ← «1- يأخذ التفسير من القرآن الكريم».
      ٢) عنوان ينتهي بحرف جر («يأخذ التفسير من:») ← يُلحق بكل بند ناقص.
@@ -263,27 +270,55 @@
   /* ====== أنواع النصوص التي لها قوائم تُنشأ عند الحاجة ======
      إذا بدأ النص (أو عنوان المربّع) بعلامة صريحة لنوع غير الأربعة الأصلية («مثال:» «تعريف:» «شروط…» «أنواع…» «دليل…» «سؤال…»)
      فهو من ذلك النوع: يُوضع في قائمة بهذا الاسم إن وُجدت عند المستخدم، وإلا أُنشئت له قائمة. لا تُنشأ قائمة بلا نص يستحقها. */
+  /* أنواع النصوص. لكل نوع: re (علامة صريحة في أول النص) أو lab (اسم النوع إذا جاء بعده نقطتان أو شرطة أو سطر جديد، أو جاء وحده عنوانًا)،
+     وsub: وصف بليغ يظهر تحت عنوان الباب في الكتاب. لإضافة نوع زِد عنصرًا هنا فقط. */
+  function lite(t) { return String(t || '').replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627').replace(/\u0624/g, '\u0648').replace(/\u0626/g, '\u064A').replace(/\u0629/g, '\u0647').replace(/\u0649/g, '\u064A'); }
   var KINDS = [
-    { id: 'amthila', name: 'أمثلة', alias: 'امثله مثال', re: /^(?:و?من )?(?:ال)?(?:امثله|مثال)(?: |$)|^(?:و?علي سبيل المثال|كمثال|مثلا)(?: |$)/ },
-    { id: 'tarif', name: 'تعريفات', alias: 'تعريفات تعريف', re: /^(?:ال)?تعريف(?:ات)?(?: |$)|^(?:المراد|يقصد|المقصود|نعني) ب/ },
-    { id: 'shurut', name: 'شروط', alias: 'شروط شرط', re: /^(?:و?من )?(?:ال)?شرو?ط(?: |$)/ },
-    { id: 'anwa', name: 'أنواع وأقسام', alias: 'انواع اقسام نوع', re: /^(?:و?من )?(?:ال)?(?:انواع|اقسام)(?: |$)/ },
-    { id: 'adilla', name: 'أدلة', alias: 'ادله دليل', re: /^(?:و?من )?(?:ال)?(?:ادله|دليل)(?: |$)/ },
-    { id: 'duaa', name: 'أذكار وأدعية', alias: 'اذكار دعاء ادعيه', re: /^(?:اللهم|ربنا|يا رب|ربي|رب اغفر|رب اجعل|رب هب)(?: |$)/ },
-    { id: 'hawamish', name: 'هوامش وتعليقات', alias: 'هوامش هامش حاشيه حواشي تعليق تعليقات', re: /^(?:ال)?(?:هامش|هوامش|حاشيه|حواشي|تعليق|تعليقات)(?: |$)/ },
-    { id: 'tanbihat', name: 'تنبيهات', alias: 'تنبيهات تنبيه', re: /^(?:ال)?تنبيه(?:ات)?(?: |$)/ },
-    { id: 'masail', name: 'مسائل', alias: 'مسائل مساله', re: /^(?:ال)?(?:مساله|مسائل)(?: |$)/ },
-    { id: 'ahkam', name: 'أحكام', alias: 'احكام حكم', re: /^(?:ال)?(?:احكام|حكم)(?: |$)/ },
-    { id: 'nasaih', name: 'نصائح ووصايا', alias: 'نصائح نصيحه نصايح وصايا وصيه', re: /^(?:ال)?(?:نصيحه|نصائح|نصايح|وصيه|وصايا)(?: |$)/ },
-    { id: 'adhkar', name: 'أذكار وأدعية', alias: 'اذكار دعاء ادعيه', re: /^(?:ال)?(?:اذكار|دعاء|ادعيه)(?: |$)/ },
-    { id: 'aqwal', name: 'أقوال', alias: 'اقوال مقوله', re: /^(?:ال)?(?:اقوال|مقوله)(?: |$)/ },
-    { id: 'qasas', name: 'قصص', alias: 'قصص قصه', re: /^(?:ال)?(?:قصه|قصص)(?: |$)/ },
-    { id: 'asila', name: 'أسئلة وأجوبة', alias: 'اسيله سوال', re: /^(?:ال)?(?:اسيله|سوال)(?: |$)/ }
+    { id: 'amthila', name: 'أمثلة', alias: 'امثله مثال', sub: 'شواهدُ تُجلّي القاعدة وتقرّب المعنى، فالمثال يُبيّن ما يعجز عنه المقال', re: /^(?:و?من )?(?:ال)?(?:امثله|مثال)(?: |$)|^(?:و?علي سبيل المثال|كمثال|مثلا)(?: |$)/ },
+    { id: 'hikam', name: 'حكم', alias: 'حكم حكمه حكيمه', sub: 'كلماتٌ جامعة قلّت ألفاظها وجلّت معانيها، وخلاصاتُ تجاربَ صِيغت في أوجز عبارة', lab: '(?:و?من\\s+)?(?:ال)?(?:حكمه|حكم)(?:\\s+(?:ومقوله|و(?:ال)?امثال|و(?:ال)?اقوال|و(?:ال)?مواعظ))?' },
+    { id: 'amthal', name: 'أمثال', alias: 'امثال مثل', sub: 'سوائرُ الكلم ومضارب الأمثال، يُقاس بها الشبيه على شبيهه، وتُضرب في المقامات المتشابهة', re: /^قيل في (?:ال)?مثل(?: |$)/, lab: '(?:و?من\\s+)?(?:ال)?(?:مثل|امثال)(?:\\s+(?:عربي|شعبي|سائر|مشهور))?' },
+    { id: 'aqwal', name: 'أقوال', alias: 'اقوال مقوله اقتباس اقتباسات', sub: 'أقوالٌ مأثورة وآراءٌ منقولة، تُنسب إلى قائليها ويُستضاء بها', re: /^(?:ال)?(?:اقوال|مقوله)(?: |$)/, lab: '(?:ال)?(?:اقتباس|اقتباسات|مقتبسات|قول مشهور|قول ماثور)' },
+    { id: 'tarif', name: 'تعريفات', alias: 'تعريفات تعريف', sub: 'تحديدٌ للمعاني وضبطٌ للمصطلحات، فالحكم على الشيء فرعٌ عن تصوّره', re: /^(?:ال)?تعريف(?:ات)?(?: |$)|^(?:المراد|يقصد|المقصود|نعني) ب/ },
+    { id: 'shurut', name: 'شروط', alias: 'شروط شرط', sub: 'ما يتوقّف عليه الشيء ولا يتمّ دونه، وما إن فُقد انتفى المشروط', re: /^(?:و?من )?(?:ال)?شرو?ط(?: |$)/ },
+    { id: 'anwa', name: 'أنواع وأقسام', alias: 'انواع اقسام نوع', sub: 'تفصيلٌ للأصناف وتمييزٌ بين الأقسام، يجمع الشتات ويُفرّق المتشابه', re: /^(?:و?من )?(?:ال)?(?:انواع|اقسام)(?: |$)/ },
+    { id: 'adilla', name: 'أدلة', alias: 'ادله دليل', sub: 'براهينُ تُسند إليها الأقوال، وحججٌ تُقام عليها الأحكام', re: /^(?:و?من )?(?:ال)?(?:ادله|دليل)(?: |$)/ },
+    { id: 'duaa', name: 'أذكار وأدعية', alias: 'اذكار دعاء ادعيه', sub: 'أدعيةٌ مأثورة وأذكارٌ نافعة، تطمئنّ بها القلوب وتُستنزل بها البركات', re: /^(?:اللهم|ربنا|يا رب|ربي|رب اغفر|رب اجعل|رب هب)(?: |$)/ },
+    { id: 'adhkar', name: 'أذكار وأدعية', alias: 'اذكار دعاء ادعيه', sub: 'أدعيةٌ مأثورة وأذكارٌ نافعة، تطمئنّ بها القلوب وتُستنزل بها البركات', re: /^(?:ال)?(?:اذكار|دعاء|ادعيه)(?: |$)/ },
+    { id: 'hawamish', name: 'هوامش وتعليقات', alias: 'هوامش هامش حاشيه حواشي تعليق تعليقات', sub: 'حواشٍ وتعليقاتٌ تُستدرك بها الدقائق، وتُقيَّد بها الفوائد على الهوامش', re: /^(?:ال)?(?:هامش|هوامش|حاشيه|حواشي|تعليق|تعليقات)(?: |$)/ },
+    { id: 'tanbihat', name: 'تنبيهات', alias: 'تنبيهات تنبيه', sub: 'تنبيهاتٌ تدفع الغلط وتحذّر من الزلل وتُبصّر بمواضع الوهم', re: /^(?:ال)?تنبيه(?:ات)?(?: |$)/ },
+    { id: 'masail', name: 'مسائل', alias: 'مسائل مساله', sub: 'مسائلُ مفردة يُبسط فيها القول ويُحرَّر فيها الجواب', re: /^(?:ال)?(?:مساله|مسائل)(?: |$)/ },
+    { id: 'ahkam', name: 'أحكام', alias: 'احكام', sub: 'أحكامٌ مبيّنة وضوابطُ محرَّرة، يُرجع إليها عند الحاجة', re: /^(?:ال)?(?:احكام|حكم)(?: |$)/ },
+    { id: 'nasaih', name: 'نصائح ووصايا', alias: 'نصائح نصيحه نصايح وصايا وصيه', sub: 'وصايا ناصحة تُهدى إلى القارئ إهداء المحبّ المشفق', re: /^(?:ال)?(?:نصيحه|نصائح|نصايح|وصيه|وصايا)(?: |$)/ },
+    { id: 'qasas', name: 'قصص', alias: 'قصص قصه', sub: 'قصصٌ وأخبارٌ فيها للمعتبر عبرة، وللمتأمّل بصيرة', re: /^(?:ال)?(?:قصه|قصص)(?: |$)/ },
+    { id: 'asila', name: 'أسئلة وأجوبة', alias: 'اسيله سوال', sub: 'أسئلةٌ وأجوبتها، فالسؤال مفتاح العلم وبابه', re: /^(?:ال)?(?:اسيله|سوال)(?: |$)/ },
+    { id: 'furuq', name: 'فروق', alias: 'فروق فرق', sub: 'تمييزٌ بين متشابهات تتقارب ألفاظها وتتباعد معانيها', re: /^(?:ال)?فروق(?: |$)|^(?:ال)?فرق بين(?: |$)/ },
+    { id: 'dawabit', name: 'ضوابط', alias: 'ضوابط ضابط', sub: 'ضوابطُ تحصر الفروع وتجمع الأطراف المتناثرة', lab: '(?:ال)?(?:ضابط|ضوابط)' },
+    { id: 'mustalahat', name: 'مصطلحات', alias: 'مصطلحات مصطلح', sub: 'ألفاظٌ لها في الاصطلاح معانٍ خاصة يُحتاج إلى بيانها', lab: '(?:ال)?(?:مصطلح|مصطلحات)' },
+    { id: 'lataif', name: 'لطائف', alias: 'لطائف لطيفه نكت نكته فرائد فريده', sub: 'لطائفُ ودقائق تُستخرج بحسن النظر وصفاء الفهم', lab: '(?:ال)?(?:لطيفه|لطائف|لطايف|نكته|نكت|فريده|فرائد)' },
+    { id: 'istinbat', name: 'استنباطات', alias: 'استنباطات استنباط', sub: 'معانٍ مستخرجة من النصوص بدقيق الفهم وحسن الاستدلال', lab: '(?:ال)?(?:استنباط|استنباطات)' },
+    { id: 'khulasat', name: 'خلاصات', alias: 'خلاصات خلاصه ملخص ملخصات', sub: 'زبدُ القول وعصارتُه، تُغني القارئ عن طول التفصيل', lab: '(?:ال)?(?:خلاصه|خلاصات|ملخص|ملخصات|زبده)' },
+    { id: 'mulahazat', name: 'ملاحظات', alias: 'ملاحظات ملاحظه ملحوظه ملحوظات', sub: 'ملحوظاتٌ تُقيَّد عند النظر وتُرجع إليها عند الحاجة', lab: '(?:ال)?(?:ملاحظه|ملاحظات|ملحوظه|ملحوظات)' },
+    { id: 'akhta', name: 'أخطاء شائعة', alias: 'اخطاء شايعه خطا', sub: 'أغلاطٌ سارت بين الناس فيُنبَّه عليها ويُبيَّن وجه الصواب', re: /^(?:من )?(?:ال)?(?:اخطاء|خطا) شاي?ع/ },
+    { id: 'duroos', name: 'دروس', alias: 'دروس درس', sub: 'دروسٌ مستفادة تُحفظ للعمل بها والرجوع إليها', lab: '(?:ال)?(?:درس|دروس)' },
+    { id: 'ibar', name: 'عبر ومواعظ', alias: 'عبر عبره مواعظ موعظه عظه', sub: 'عِبَرٌ تُبصّر ومواعظُ تُليّن القلوب وتُوقظ الغافلين', lab: '(?:ال)?(?:عبره|عبر|عظه|مواعظ|موعظه)' },
+    { id: 'shawahid', name: 'شواهد', alias: 'شواهد شاهد', sub: 'شواهدُ تُسند الكلام وتُقيم عليه البرهان', lab: '(?:ال)?(?:شاهد|شواهد)' },
+    { id: 'tajarib', name: 'تجارب', alias: 'تجارب تجربه', sub: 'تجاربُ مرّت فاستُخلصت منها الحكمة، وما أنفع التجربة معلّمًا', lab: '(?:ال)?(?:تجربه|تجارب)' },
+    { id: 'khawatir', name: 'خواطر وتأملات', alias: 'خواطر خاطره تاملات تامل وقفات وقفه', sub: 'خواطرُ عرضت وتأملاتٌ لاحت، قُيّدت قبل أن تفرّ', lab: '(?:ال)?(?:خاطره|خواطر|تاملات|تامل|وقفات|وقفه)' },
+    { id: 'nawadir', name: 'طرائف ونوادر', alias: 'طرائف طرفه نوادر نادره', sub: 'طرائفُ ونوادرُ تُروّح عن النفس وتُجدّد النشاط', lab: '(?:ال)?(?:طرفه|طرائف|طرايف|نادره|نوادر)' },
+    { id: 'fatawa', name: 'فتاوى', alias: 'فتاوي فتوي', sub: 'فتاوى وأجوبةٌ في النوازل، يُرجع إليها عند الحاجة', lab: '(?:ال)?(?:فتوي|فتاوي)' }
   ];
-  KINDS.forEach(function (k) { k.alias = k.alias.split(' '); });
-  function detectKind(text) {
-    var n = norm(text); if (!n) return null;
-    for (var i = 0; i < KINDS.length; i++) if (KINDS[i].re.test(n)) return { id: KINDS[i].id, name: KINDS[i].name };
+  KINDS.forEach(function (k) {
+    k.alias = k.alias.split(' ');
+    if (k.lab) { k.sepRe = new RegExp('^\\s*(?:' + k.lab + ')\\s*(?:[:\\uFF1A\\-\\u2013\\u2014\\u060C]|\\n|$)'); k.headRe = new RegExp('^\\s*(?:' + k.lab + ')\\s*$'); }
+  });
+  /* isHead: النص عنوان كامل (يكفي أن يكون اسم النوع وحده)؛ وإلا يُشترط بعد الاسم نقطتان أو شرطة أو سطر جديد حتى لا تُخطَف الجمل العادية */
+  function detectKind(text, isHead) {
+    var n = norm(text); if (!n) return null; var lt = lite(text);
+    for (var i = 0; i < KINDS.length; i++) {
+      var k = KINDS[i];
+      if (k.re && k.re.test(n)) return { id: k.id, name: k.name };
+      if (k.lab && (isHead ? k.headRe.test(lt.replace(/[\s:\uFF1A\-\u2013\u2014\u060C]+$/, '')) : k.sepRe.test(lt))) return { id: k.id, name: k.name };
+    }
     return null;
   }
   /* القائمة الموجودة عند المستخدم لهذا النوع (باسمها أو أحد مرادفاتها)، أو null */
@@ -296,7 +331,12 @@
     }
     return null;
   }
-
+  /* النوع الذي تُسمّى به قائمة (لوصفها في الكتاب) */
+  function kindByName(name) {
+    var toks = tokens(norm(name)).map(bare);
+    for (var i = 0; i < KINDS.length; i++) if (toks.some(function (t) { return KINDS[i].alias.indexOf(t) >= 0; })) return KINDS[i];
+    return null;
+  }
 
   /* ====== قائمة جديدة تتعلق بالنص حين لا تناسبه أي قائمة ======
      لا حصر في المواضيع ولا في الألفاظ. يُستدلّ على موضوع النص بثلاث طبقات:
@@ -417,7 +457,7 @@
     var raw = String(text || '').replace(/\r/g, '').trim();
     if (!raw) return [];
     var L = raw.split('\n').map(function (x) { return x.trim(); });
-    var items = [], hint = null, dropped = false, lines = 0, i = 0;
+    var items = [], hint = null, kh = null, dropped = false, lines = 0, i = 0;
     function isSkippable(x) { return !x || RULE_LINE.test(x); }
     while (i < L.length) {
       var line = L[i]; i++;
@@ -426,11 +466,12 @@
       if (RULE_LINE.test(line)) { dropped = true; continue; }
       var h = asHeading(line, cats);
       if (h !== null) {
-        if (isRouteHead(h, cats)) { dropped = true; hint = listHits(norm(h), cats)[0]; continue; }   // توجيه إلى قائمة
+        if (isRouteHead(h, cats)) { dropped = true; hint = listHits(norm(h), cats)[0]; kh = null; continue; }   // توجيه إلى قائمة
+        var lk = labelKind(h); if (lk) { dropped = true; kh = lk; hint = null; continue; }                          // توجيه إلى نوع («حكم:» ثم بنود): كل بند في قائمة ذلك النوع
         var j = i; while (j < L.length && isSkippable(L[j])) j++;                                       // عنوان مربّع: يجمع ما يليه
         var body = [];
         while (j < L.length && L[j] && !RULE_LINE.test(L[j]) && asHeading(L[j], cats) === null) { body.push(L[j]); j++; }
-        if (body.length) { var cp = complete(h, body); items.push({ t: cp.lines.join('\n'), raw: cp.changed ? body.join('\n') : null, head: h, hint: hint, block: true }); lines += body.length; i = j; continue; }
+        if (body.length) { var cp = complete(h, body); items.push({ t: cp.lines.join('\n'), raw: cp.changed ? body.join('\n') : null, head: h, hint: hint, kh: kh, block: true }); lines += body.length; i = j; continue; }
         dropped = false;                                                                                  // عنوان بلا محتوى: يُعامل كسطر عادي
       }
       line = line.replace(BULLET, '').trim(); if (!line) continue;
@@ -443,12 +484,12 @@
       var colon = /[:\uFF1A]\s*$/.test(line);
       var sents = line.length > 140 ? line.replace(/([.!?\u061F\u06D4])(\s+)/g, '$1\u0001').split('\u0001').map(function (x) { return x.trim(); }).filter(Boolean) : [line];
       if (sents.length < 2) sents = [line];
-      sents.forEach(function (x, k) { items.push({ t: x, hint: hint, lead: colon && k === sents.length - 1 }); });
+      sents.forEach(function (x, k) { items.push({ t: x, hint: hint, kh: kh, lead: colon && k === sents.length - 1 }); });
     }
     var out = [];
     for (var a = 0; a < items.length; a++) {
       var it = items[a];
-      if (it.block) { var bo = { text: it.t, hint: it.hint, head: it.head }; if (it.raw) bo.raw = it.raw; out.push(bo); continue; }
+      if (it.block) { var bo = { text: it.t, hint: it.hint, head: it.head }; if (it.kh) bo.kh = it.kh; if (it.raw) bo.raw = it.raw; out.push(bo); continue; }
       var nx = items[a + 1];
       if (it.lead && nx && !nx.block) { nx.t = it.t + ' ' + nx.t; continue; }
       if (wordCount(it.t) < 3) {
@@ -456,13 +497,13 @@
         if (pv && !pv.head) { pv.text += ' ' + it.t; continue; }
         if (nx && !nx.block) { nx.t = it.t + ' ' + nx.t; continue; }
       }
-      out.push({ text: it.t, hint: it.hint });
+      var po = { text: it.t, hint: it.hint }; if (it.kh) po.kh = it.kh; out.push(po);
     }
     if (!out.length || (out.length === 1 && !dropped && lines === 1)) return [{ text: raw, hint: null }];
     return out;
   }
   function split(text, cats) { return parse(text, cats).map(function (x) { return x.text; }); }
 
-  var api = { norm: norm, stem: stem, keys: keys, detectKind: detectKind, kindCatId: kindCatId, KINDS: KINDS, suggestList: suggestList, SUBJECTS: SUBJECTS, looksPoetry: looksPoetry, genreName: genreName, parse: parse, split: split, classify: classify, learn: learn, topicScores: topicScores, topicOf: topicOf, DEFAULTS: DEFAULTS, template: template, TOPICS: TOPICS.map(function (t) { return { id: t.id, name: t.name }; }) };
+  var api = { norm: norm, stem: stem, keys: keys, detectKind: detectKind, kindCatId: kindCatId, kindByName: kindByName, KINDS: KINDS, suggestList: suggestList, SUBJECTS: SUBJECTS, looksPoetry: looksPoetry, genreName: genreName, parse: parse, split: split, classify: classify, learn: learn, topicScores: topicScores, topicOf: topicOf, DEFAULTS: DEFAULTS, template: template, TOPICS: TOPICS.map(function (t) { return { id: t.id, name: t.name }; }) };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Classify = api;
 })(typeof window !== 'undefined' ? window : globalThis);

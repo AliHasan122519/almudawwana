@@ -38,6 +38,7 @@ jobs:
           # the headless-browser interface test is timing-sensitive on shared runners: allow up to 3 attempts
           for i in 1 2 3; do NODE_PATH=$(npm root -g) node tests/ui.test.cjs && break; [ $i -eq 3 ] && exit 1; echo "retry $i"; done
           NODE_PATH=$(npm root -g) node tests/pdf-links.test.cjs
+          NODE_PATH=$(npm root -g) node tests/pagination.test.cjs
 
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }

@@ -104,7 +104,7 @@ html[data-theme="dark"] .note { background: color-mix(in oklch, var(--card) 90%,
 .lib-card { display: grid; gap: .45rem; text-align: center; color: var(--foreground); background: none; padding: 0; }
 .lib-cover { position: relative; aspect-ratio: 148 / 210; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 14% 12%; border-radius: .25rem .55rem .55rem .25rem; box-shadow: 0 8px 16px -8px rgba(0, 0, 0, .55), inset 0 0 0 3px var(--cl), inset 0 0 0 4px var(--st), inset 0 0 0 7px var(--cl), inset 0 0 0 7.6px var(--st); background-color: var(--cl); overflow: hidden; }
 .lib-cover::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: 7%; background: linear-gradient(90deg, rgba(0, 0, 0, .35), rgba(255, 255, 255, .06) 45%, rgba(0, 0, 0, .2)); }
-.lib-cover .lt { color: var(--st); font-size: 1.12rem; line-height: 1.5; overflow: hidden; }
+.lib-cover .lt { color: var(--st); font-size: 1.12rem; line-height: 1.55; overflow: hidden; padding-block: .55rem; border-block: 1px solid var(--st); box-shadow: 0 3px 0 -2px var(--cl), 0 3px 0 -1px var(--st), 0 -3px 0 -2px var(--cl), 0 -3px 0 -1px var(--st); width: 100%; }
 .lib-cover .la { color: var(--st); font-size: .72rem; opacity: .85; }
 .lib-cover.empty { opacity: .45; filter: grayscale(.4); }
 .lib-name { font-size: .95rem; font-weight: 700; } .lib-meta { font-size: .78rem; color: var(--muted-foreground); }
