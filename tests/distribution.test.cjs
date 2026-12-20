@@ -25,5 +25,15 @@ const srv = http.createServer((q, r) => { let f = path.join(ROOT, decodeURICompo
   T('كل مثل معلومة مستقلة بنصّه الأصلي دون زيادة', am.every((n) => !n.raw && !n.head && !/\n/.test(n.text)) && am.some((n) => n.text === 'اتفق القط والفار على خراب الدار'), '');
   const asc = am.slice().sort((a, c) => a.ts - c.ts).map((n) => n.text);
   T('ترتيب الكتاب بترتيب الكتابة: أول مثل أولًا وآخره آخرًا', asc[0] === 'اتفق القط والفار على خراب الدار' && asc[asc.length - 1] === 'خلّك على قَرْعَتك لين تنبت لحاها', asc[0] + ' ... ' + asc[asc.length - 1]);
+  // اللصق من الجوال: علامات اتجاه خفية في كل سطر + CRLF + مسافات غير منقسمة ← التوزيع نفسه
+  const ctx2 = await b.newContext({ viewport: { width: 400, height: 800 } }); const p2 = await ctx2.newPage();
+  await ctx2.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "window.MDW_CONFIG = { updateRepo: '' };" }));
+  await p2.goto('http://127.0.0.1:' + srv.address().port + '/index.html'); await p2.waitForTimeout(500);
+  const phone = fs.readFileSync(path.join(__dirname, 'fixtures/distribution-text.txt'), 'utf8').split('\n').map((l) => l ? '\u200F' + l.replace(/ /g, '\u00A0') + '\u200E' : l).join('\r\n');
+  await p2.fill('#note', phone); await p2.click('#plus'); await p2.waitForTimeout(700);
+  const s2 = JSON.parse(await p2.evaluate(() => localStorage.getItem('mdw-store-v2'))).blogs[0].state;
+  const cnt = (st) => st.cats.map((c) => c.name + ':' + st.notes.filter((n) => n.cat === c.id).length).sort().join('|');
+  T('لصق الجوال (علامات اتجاه + CRLF + مسافات غير منقسمة) يوزّع كما اللصق العادي تمامًا', cnt(s2) === cnt(s), cnt(s2));
+  T('ولا علامات خفية في المخزَّن', !s2.notes.some((n) => /[\u200B-\u200F\u202A-\u202E\u00A0\r]/.test(n.text + (n.head || ''))), '');
   console.log(ok + ' نجح، ' + bad + ' فشل'); await b.close(); srv.close(); process.exit(bad ? 1 : 0);
 })();

@@ -170,7 +170,7 @@
      وتنصيص «» بدل "" ، وقوسان بلا فراغ داخلهما، وحذف تكرار علامات الترقيم، وتصحيح «إنشاء الله» إلى «إن شاء الله». */
   var ARL = '\u0621-\u063A\u0641-\u0652';
   function tidy(s) {
-    var t = String(s == null ? '' : s).replace(/[ \t\u00A0]+/g, ' ');
+    var t = C.clean(s).replace(/[ \t]+/g, ' ');
     t = t.replace(new RegExp('([' + ARL + '])\\s*,', 'g'), '$1،').replace(new RegExp('([' + ARL + '])\\s*;', 'g'), '$1؛').replace(new RegExp('([' + ARL + '])\\s*\\?', 'g'), '$1؟');
     t = t.replace(/"([^"\n]{1,300})"/g, '«$1»');
     t = t.replace(/\(\s+/g, '(').replace(/\s+\)/g, ')').replace(/«\s+/g, '«').replace(/\s+»/g, '»');

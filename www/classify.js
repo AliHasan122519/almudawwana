@@ -3,8 +3,14 @@
 (function (root) {
   'use strict';
   var MARKS = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g;
+  /* ينظّف ما يُلصق من التطبيقات الأخرى: علامات الاتجاه الخفية (RLM/LRM/ALM/RLE/PDF…) والمسافات الغريبة (NBSP) وفواصل الأسطر غير المعتادة (CRLF وU+2028)،
+     فهذه تكسر التعرّف على العناوين والأنواع (تظهر الأسطر سليمة بالعين وهي ليست كذلك). */
+  var INVIS = /[\u200B-\u200F\u202A-\u202E\u2060-\u2069\u061C\uFEFF\u00AD]/g;
+  function clean(t) {
+    return String(t == null ? '' : t).replace(/\r\n?|[\u2028\u2029\u0085\u000B\u000C]/g, '\n').replace(INVIS, '').replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, ' ');
+  }
   function norm(s) {
-    return String(s || '').replace(MARKS, '').replace(/[إأآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/ة/g, 'ه')
+    return String(s || '').replace(INVIS, '').replace(MARKS, '').replace(/[إأآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/ة/g, 'ه')
       .replace(/[٠-٩]/g, function (d) { return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); })
       .replace(/[^ء-ي0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
   }
@@ -476,7 +482,7 @@
   }
 
   function parse(text, cats) {
-    var raw = String(text || '').replace(/\r/g, '').trim();
+    var raw = clean(text).trim();
     if (!raw) return [];
     var L = raw.split('\n').map(function (x) { return x.trim(); });
     var items = [], hint = null, kh = null, dropped = false, lines = 0, i = 0;
@@ -530,6 +536,6 @@
   }
   function split(text, cats) { return parse(text, cats).map(function (x) { return x.text; }); }
 
-  var api = { norm: norm, stem: stem, keys: keys, detectKind: detectKind, kindCatId: kindCatId, kindByName: kindByName, headList: headList, KINDS: KINDS, suggestList: suggestList, SUBJECTS: SUBJECTS, looksPoetry: looksPoetry, genreName: genreName, parse: parse, split: split, classify: classify, learn: learn, topicScores: topicScores, topicOf: topicOf, DEFAULTS: DEFAULTS, template: template, TOPICS: TOPICS.map(function (t) { return { id: t.id, name: t.name }; }) };
+  var api = { clean: clean, norm: norm, stem: stem, keys: keys, detectKind: detectKind, kindCatId: kindCatId, kindByName: kindByName, headList: headList, KINDS: KINDS, suggestList: suggestList, SUBJECTS: SUBJECTS, looksPoetry: looksPoetry, genreName: genreName, parse: parse, split: split, classify: classify, learn: learn, topicScores: topicScores, topicOf: topicOf, DEFAULTS: DEFAULTS, template: template, TOPICS: TOPICS.map(function (t) { return { id: t.id, name: t.name }; }) };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Classify = api;
 })(typeof window !== 'undefined' ? window : globalThis);

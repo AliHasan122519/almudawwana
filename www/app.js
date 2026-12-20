@@ -139,7 +139,7 @@
 
   $('composer').addEventListener('submit', function (e) {
     e.preventDefault();
-    var text = note.value.trim(); if (!text) { note.focus(); return; }
+    var text = C.clean(note.value).trim(); if (!text) { note.focus(); return; }
     // نص طويل بمعلومات متعددة أو فيه عناوين (ولم يختر المستخدم قائمة): كل معلومة إلى قائمتها والعناوين تُحذف
     if (!(chosen && cat(chosen))) { var parts = C.parse(text, state.cats); if (parts.length > 1 || (parts[0] && (parts[0].text !== text || parts[0].hint || parts[0].head))) { addMany(text, parts); return; } }
     var r = C.classify(text, state.cats, { topics: state.topics, notes: state.notes });

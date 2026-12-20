@@ -184,4 +184,19 @@ ok += sok; bad += miss.length;
   T3('عنوان نوع بنقطتين في أول السطر («:الأمثال») أو بزخرف أو بفراغ قبل النقطتين', ['الأمثال :\nمن جد وجد\nمن صبر ظفر', '::الأمثال\nمن جد وجد\nمن صبر ظفر', '** الأمثال **\nمن جد وجد\nمن صبر ظفر', '- الأمثال -\nمن جد وجد\nمن صبر ظفر'].every(t => { const r = C.parse(t, []); return r.length === 2 && r.every(x => x.kh && x.kh.name === 'أمثال'); }), '');
   T3('«طرق استقراء المنامات» نوع «طرق ومناهج»', (C.detectKind('طرق استقراء المنامات', true) || {}).name === 'طرق ومناهج', '');
 }
+
+// ما يُلصق من الجوال: علامات اتجاه خفية ومسافات وأسطر غريبة لا تغيّر التوزيع (سبب أن النص نفسه كان يتوزّع على الجوال بخلاف الحاسوب)
+{
+  const T4 = (n, c, i) => { console.log((c ? 'OK   ' : 'FAIL ') + n + (c ? '' : ' ' + i)); c ? ok++ : bad++; };
+  const base = require('fs').readFileSync(__dirname + '/tests/fixtures/distribution-text.txt', 'utf8');
+  const sig = (t) => C.parse(t, []).map(p => (p.kh ? p.kh.name : p.head ? p.head.replace(/[\u200B-\u200F\u202A-\u202E\u061C]/g, '') : '-') + ':' + p.text.replace(/\s+/g, ' ').length).join('|');
+  const want = sig(base);
+  const V = {
+    CRLF: (t) => t.replace(/\n/g, '\r\n'), 'RLM نهاية': (t) => t.replace(/\n/g, '\u200F\n'), 'RLM بداية': (t) => t.split('\n').map(l => l ? '\u200F' + l : l).join('\n'),
+    'LRM': (t) => t.replace(/\n/g, '\u200E\n'), 'RLE/PDF': (t) => t.split('\n').map(l => l ? '\u202B' + l + '\u202C' : l).join('\n'), ALM: (t) => t.split('\n').map(l => l ? '\u061C' + l : l).join('\n'),
+    NBSP: (t) => t.replace(/ /g, '\u00A0'), 'U+2028': (t) => t.replace(/\n/g, '\u2028'), BOM: (t) => '\uFEFF' + t, 'مسافات نهاية': (t) => t.replace(/\n/g, '   \n'), 'نقطتان كاملتان': (t) => t.replace(/:/g, '\uFF1A')
+  };
+  Object.keys(V).forEach(k => { const got = sig(V[k](base)); T4('التوزيع لا يتأثر بـ' + k, got === want, k + ': ' + got.slice(0, 80)); });
+  T4('بعد التنظيف لا علامات خفية ولا فواصل غريبة', C.clean('\u200Fأ\u200E ب\u00A0ج\r\nد\u2028هـ') === 'أ ب ج\nد\nهـ', JSON.stringify(C.clean('\u200Fأ\u200E ب\u00A0ج\r\nد\u2028هـ')));
+}
 console.log(ok + ' نجح، ' + bad + ' فشل'); process.exit(bad ? 1 : 0);
