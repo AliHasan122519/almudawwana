@@ -13,30 +13,35 @@
       name: 'الطبعة السوداء', sw: ['#f5f2ea', '#151515', '#101010'], note: 'أسود فاخر بختم ذهبي، اللون الرئيسي للكتب',
       v: { page: '#f5f2ea', ink: '#111111', mute: '#5a5650', accent: '#151515', hi: '#7a1f26', gold: '#9a7b3f', rule: '#cfc8b4', cloth: '#101010', stamp: '#d4b46a', frame: 'thickthin',
         body: '"Amiri"', head: '"Amiri"', titlefont: '"Aref Ruqaa Ink"', sub: '"Gulzar"', kufi: '"Reem Kufi"', coverfont: '"Katibeh"', chapfont: '"Aref Ruqaa Ink"', num: '"Amiri"', marg: '"Noto Naskh Arabic"',
+        pfont: '"Scheherazade New"', pink: '#4a362a',
         titlesize: '46pt', chapsize: '48pt', headw: '700', bodysize: '12.7pt', substyle: 'normal' }
     },
     unnabiyya: {
       name: 'الطبعة العنّابية', sw: ['#f4efe3', '#6e1a2c', '#4a1220'], note: 'عنّابي داكن وذهب عتيق، كالطبعات الرسمية',
       v: { page: '#f4efe3', ink: '#1b1714', mute: '#6a5f52', accent: '#6e1a2c', hi: '#6e1a2c', gold: '#9a7b3f', rule: '#cfc3a6', cloth: '#4a1220', stamp: '#d6b66b', frame: 'thickthin',
         body: '"Amiri"', head: '"Amiri"', titlefont: '"Aref Ruqaa Ink"', sub: '"Gulzar"', kufi: '"Reem Kufi"', coverfont: '"Katibeh"', chapfont: '"Aref Ruqaa Ink"', num: '"Amiri"', marg: '"Noto Naskh Arabic"',
+        pfont: '"Scheherazade New"', pink: '#4d2a32',
         titlesize: '46pt', chapsize: '48pt', headw: '700', bodysize: '12.7pt', substyle: 'normal' }
     },
     khadra: {
       name: 'الطبعة الخضراء', sw: ['#f4f1e6', '#1d4d3b', '#17372b'], note: 'أخضر زجاجي وذهبي، خط ميرزا وشهرزاد',
       v: { page: '#f4f1e6', ink: '#16201c', mute: '#5f6b64', accent: '#1d4d3b', hi: '#1d4d3b', gold: '#9a7b3f', rule: '#cdc7ac', cloth: '#17372b', stamp: '#d6b66b', frame: 'double',
         body: '"Scheherazade New"', head: '"Mirza"', titlefont: '"Mirza"', sub: '"Amiri"', kufi: '"Reem Kufi"', coverfont: '"Aref Ruqaa Ink"', chapfont: '"Aref Ruqaa Ink"', num: '"Amiri"', marg: '"Noto Naskh Arabic"',
+        pfont: '"Scheherazade New"', pink: '#2f4034',
         titlesize: '42pt', chapsize: '46pt', headw: '700', bodysize: '13pt', substyle: 'italic' }
     },
     nilia: {
       name: 'الطبعة الكحلية', sw: ['#f2f0e8', '#1c3566', '#14213d'], note: 'كحلي ملكي وفضي ذهبي، خط الرقعة ونسخ',
       v: { page: '#f2f0e8', ink: '#14192b', mute: '#5b6276', accent: '#1c3566', hi: '#1c3566', gold: '#9a8048', rule: '#cac6b4', cloth: '#14213d', stamp: '#d8c48e', frame: 'single',
         body: '"Noto Naskh Arabic"', head: '"Aref Ruqaa"', titlefont: '"Rakkas"', sub: '"Mirza"', kufi: '"Reem Kufi"', coverfont: '"Rakkas"', chapfont: '"Rakkas"', num: '"Amiri"', marg: '"Noto Naskh Arabic"',
+        pfont: '"Scheherazade New"', pink: '#32395a',
         titlesize: '38pt', chapsize: '44pt', headw: '700', bodysize: '12.3pt', substyle: 'normal' }
     },
     jildiyya: {
       name: 'الطبعة الجلدية', sw: ['#f3ede0', '#4a2f1d', '#3a2618'], note: 'جلد بنّي وذهب، حبر فحمي وعناوين بنّية',
       v: { page: '#f3ede0', ink: '#1a1612', mute: '#6a5a4a', accent: '#4a2f1d', hi: '#4a2f1d', gold: '#8f6f3a', rule: '#cdbf9f', cloth: '#3a2618', stamp: '#cfae6a', frame: 'thickthin',
         body: '"Amiri"', head: '"Aref Ruqaa"', titlefont: '"Aref Ruqaa Ink"', sub: '"Gulzar"', kufi: '"Reem Kufi"', coverfont: '"Aref Ruqaa Ink"', chapfont: '"Aref Ruqaa Ink"', num: '"Amiri"', marg: '"Noto Naskh Arabic"',
+        pfont: '"Scheherazade New"', pink: '#4f3a28',
         titlesize: '40pt', chapsize: '46pt', headw: '700', bodysize: '12.7pt', substyle: 'normal' }
     }
   };
@@ -47,7 +52,7 @@
   /* خطوط يجب تحميلها قبل الترقيم كي لا تتغير مقاييس الصفحات */
   function fontSpecs(id) {
     var v = theme(id).v, seen = {}, out = [];
-    [v.body, v.head, v.titlefont, v.sub, v.kufi, v.coverfont, v.chapfont, v.num, v.marg, '"Amiri Quran"'].forEach(function (f) {
+    [v.body, v.head, v.titlefont, v.sub, v.kufi, v.coverfont, v.chapfont, v.num, v.marg, v.pfont, '"Amiri Quran"'].forEach(function (f) {
       [400, 700].forEach(function (w) { var k = w + ' 16px ' + f; if (!seen[k]) { seen[k] = 1; out.push(k); } });
     });
     out.push('italic 400 16px "Amiri"');
@@ -136,18 +141,20 @@
       '.epigraph { display: flex; align-items: center; justify-content: center; } .ep-mid { width: 100%; padding: 0 22mm; }',
       '.ep-verse { margin: 4mm 0; font: 400 25pt/2.3 "Amiri Quran", var(--bk-body); color: var(--bk-accent); } .ep-verse.long { font-size: 19pt; line-height: 2.2; } .ep-ref { margin-bottom: 4mm; font: 400 11pt var(--bk-marg); color: var(--bk-mute); }',
       '.colophon { display: flex; align-items: center; justify-content: center; } .col-mid { width: 100%; padding: 0 22mm; position: relative; }',
-      '.col-t { font: 400 40pt/1.5 var(--bk-titlefont); color: var(--bk-accent); } .col-b { margin-top: 4mm; font: 400 13pt/2.2 var(--bk-body); text-align: justify; text-align-last: center; }',
+      '.col-t { font: 400 40pt/1.5 var(--bk-titlefont); color: var(--bk-accent); } .col-b { margin-top: 4mm; font: 400 12.4pt/2.3 var(--bk-pfont); color: var(--bk-pink); text-align: justify; text-align-last: center; }',
       '.col-f { margin-top: 12mm; font: 400 9.5pt/1.9 var(--bk-marg); color: var(--bk-mute); }',
 
       /* المقدمات */
       '.pagedjs_page_content > div, .pagedjs_margin-content { direction: rtl; }',
       '.front { page: front; }',
       '.front-h { font: 700 26pt/1.6 var(--bk-head); color: var(--bk-accent); text-align: center; break-after: avoid; }',
-      '.preface { break-after: page; } .preface p { margin-bottom: 2.6mm; text-align: justify; } .pre-first { font: 700 14pt/2.1 var(--bk-head); color: var(--bk-accent); text-align: start !important; margin-top: 3mm; }',
+      /* المقدمة والخاتمة بخطٍّ مختلف (النسخ التقليدي) وحبرٍ بنّي داكن يميّزهما عن المتن (الأميري بحبر أسود)، كما في كبار الكتب */
+      '.preface { break-after: page; } .preface p { margin-bottom: 2.8mm; text-align: justify; font: 400 12.2pt/2.3 var(--bk-pfont); color: var(--bk-pink); } .pre-first { font: 700 13.4pt/2.25 var(--bk-pfont) !important; color: var(--bk-pink); text-align: start !important; margin-top: 3mm; }',
+      '.preface .front-h { color: var(--bk-pink); }',
       '.pre-sub { font: 700 15pt/1.9 var(--bk-head); color: var(--bk-accent); margin: 3mm 0 1mm; }',
       '.pre-list { counter-reset: pl; margin-bottom: 3mm; } .pre-list li { counter-increment: pl; padding-inline-start: 7mm; text-indent: -7mm; margin-bottom: 1.4mm; text-align: justify; }',
       '.pre-list li::before { content: "\\2022"; display: inline-block; width: 7mm; text-indent: 0; font-weight: 700; color: var(--bk-hi); }',
-      '.pre-sign { margin-top: 5mm; text-align: end !important; font: 700 14pt/1.9 var(--bk-head); } .pre-sign span { display: block; font: 400 10.5pt var(--bk-marg); color: var(--bk-mute); }',
+      '.pre-sign { margin-top: 5mm; text-align: end !important; font: 700 14pt/1.9 var(--bk-pfont); color: var(--bk-pink); } .pre-sign span { display: block; font: 400 10.5pt var(--bk-marg); color: var(--bk-mute); }',
       '.toc { break-after: page; } .toc ol { margin-top: 3mm; }',
       '.toc a { display: flex; align-items: baseline; gap: 2mm; }',
       '.toc a::after { content: target-counter(attr(href), page, arabic-indic); font: 700 11pt var(--bk-num); color: var(--bk-accent); min-width: 8mm; text-align: end; }',
