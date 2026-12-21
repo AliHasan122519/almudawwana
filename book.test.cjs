@@ -142,5 +142,13 @@ T('ورق فاتح دافئ بلا تشبّع', Object.values(S.THEMES).every(th
   T('أمثال تذكر التجارة والإدارة تبقى كلها في باب «أمثال» بلا فصول', mm.chapters.length === 1 && mm.chapters[0].name === 'أمثال' && mm.chapters[0].groups.length === 1 && mm.chapters[0].groups[0].entries.length === 3 && !hh.includes('class="fasl"') && !hh.includes('فصل في'), mm.chapters.map(c => c.name).join());
 }
 
+// المقدمة العظيمة: طويلة بليغة بفقرات العظمة وبقاء الأثر، والخاتمة بفقرة ختام، وتختلف من كتاب إلى آخر
+{
+  const prE = (html.match(/id="preface"[\s\S]*?<\/section>/) || [''])[0].replace(/<[^>]+>/g, ' ');
+  T('المقدمة عظيمة: أكثر من ٢٨٠ كلمة وفيها فقرتا العظمة وبقاء الأثر', prE.split(/\s+/).filter(Boolean).length > 280 && /الليالي|الأيام|الأعوام|الأنام|الأجيال|الليل والنهار/.test(prE), prE.split(/\s+/).length);
+  const col2 = (html.match(/class="colophon"[\s\S]*?<\/section>/) || [''])[0].replace(/<[^>]+>/g, ' ');
+  T('الخاتمة فيها فقرة ختام بليغة قبل الدعاء', col2.split(/\s+/).filter(Boolean).length > 90, col2.split(/\s+/).length);
+}
+
 console.log(ok + ' نجح، ' + bad + ' فشل');
 process.exit(bad ? 1 : 0);
