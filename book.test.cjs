@@ -28,7 +28,7 @@ const text = html.replace(/<[^>]+>/g, ' ');
 T('أرقام الكتاب هندية لا لاتينية', !/[0-9]/.test(text), (text.match(/.{10}[0-9].{10}/) || [''])[0]);
 T('الهامش «في الأصل» للبنود المكمَّلة', html.includes('في الأصل:'));
 T('الآية تُميَّز بقوسيها', html.includes('<span class="v">'));
-T('الفاصل بين المواد علامة ۞', html.includes('\u06DE'));
+T('طبعة رسمية: لا فواصل ولا دوائر ولا نجوم ولا معيّنات زخرفية بين المواد أو في الإطارات', !/class="(?:sep|cn |sp)|\u06DE|<i class=/.test(html) && !/\.cn \{|\.sep \{|\.sp \{/.test(S.css()), (html.match(/class="(?:sep|cn |sp)|\u06DE|<i class=/) || [''])[0]);
 
 // عدّ صحيح نحويًّا
 const GEN = K.GENERIC;

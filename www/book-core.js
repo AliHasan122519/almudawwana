@@ -34,7 +34,6 @@
   }
   /* عدد ومعدود بالنحو الصحيح: واحد، مثنى، من ٣ إلى ١٠ جمع، وما فوق مفرد منصوب */
   function countText(n, k) { return n === 1 ? k.one : n === 2 ? k.du : n <= 10 ? digits(n) + ' ' + k.pl : digits(n) + ' ' + k.noun; }
-  var SP = '<i class="sp"></i>';
 
   /* ---------- هندسة الزخرفة (SVG) ---------- */
   function polar(cx, cy, n, R, r, rot) {
@@ -583,14 +582,14 @@
     var title = (set.title || '').trim() || 'كتاب', author = (set.author || '').trim();
     var sub = set.sub != null ? set.sub : 'وفيه ' + joinAnd(model.chapters.map(function (c) { return c.name; }));
     var date = hijri(Date.now(), { month: 'long', year: 'numeric' }), st = model.stats;
-    var h = [], RULE = '<div class="rule"><i class="sp"></i></div>', SEP = '<div class="sep">\u06DE</div>';
-    function corners() { return '<i class="cn tl"></i><i class="cn tr"></i><i class="cn bl"></i><i class="cn br"></i>'; }
+    var h = [], RULE = '<div class="rule"></div>';   // خطّان رفيعان بلا زخارف (الطبعة الرسمية: لا دوائر ولا نجوم ولا معيّنات)
+    function corners() { return ''; }
 
     // الغلاف: قماش مذهَّب الحواف
     h.push('<section class="cover" id="cover"><div class="cover-frame">' + corners() + '</div><div class="cover-in">'
       + '<p class="cover-bsm">' + BSM + '</p><div class="cover-mid"><div class="cover-line"></div><h1 class="cover-title">' + esc(title) + '</h1><div class="cover-line"></div>'
       + (sub ? '<p class="cover-sub">' + esc(sub) + '</p>' : '') + '</div>'
-      + '<div class="cover-foot">' + (author ? '<p class="cover-by"><span>جمع وترتيب</span>' + esc(author) + '</p>' : '') + '<p class="cover-date">الطبعة الأولى ' + SP + ' ' + esc(date) + '</p></div></div></section>');
+      + '<div class="cover-foot">' + (author ? '<p class="cover-by"><span>جمع وترتيب</span>' + esc(author) + '</p>' : '') + '<p class="cover-date">الطبعة الأولى، ' + esc(date) + '</p></div></div></section>');
 
     // صفحة العنوان
     h.push('<section class="titlepage" id="titlepage"><div class="frame">' + corners() + '</div><div class="tp-in"><p class="tp-bsm">' + BSM + '</p>'
@@ -648,8 +647,7 @@
             + (e.head ? '<h4 class="etitle"' + idA + '>' + esc(tidy(e.head)) + '</h4>' : '')
             + '<div class="ebody">' + body + '</div>'
             + (e.refs && e.refs.length ? '<p class="xref"><span>انظر أيضًا:</span> ' + e.refs.map(function (r) { return '<a href="#' + r.id + '">' + esc(refLabel(r)) + '</a>'; }).join('، ') + '</p>' : '')
-            + '</article>'
-            + (gi < g.entries.length - 1 ? SEP : '');
+            + '</article>';
         });
         s += '</div>';
       });
